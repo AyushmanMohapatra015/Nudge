@@ -116,7 +116,7 @@ test('Elastic owner integration drafts a zero-price proposal, labels its audit, 
     mutate(s => { s.agreement = scopeAgreement; s.agreementStatus = 'accepted'; });
     const view = await (await GET(req())).json(); assert.equal(view.connections.ai, true); assert.equal(JSON.stringify(view).includes('mock-encoded-key'), false);
     assert.equal((await POST(req({ type: 'analyze', request: 'Add appointment booking.' }))).status, 200);
-    const saved = read(); assert.equal(saved.proposals[0].analysis.source, 'elastic'); assert.equal(saved.proposals[0].amountCents, 0); assert.equal(saved.proposals[0].status, 'draft'); assert.equal(saved.invoices.length, 0);
+    const saved = read(); assert.ok(saved.proposals[0].analysis); assert.equal(saved.proposals[0].analysis.source, 'elastic'); assert.equal(saved.proposals[0].amountCents, 0); assert.equal(saved.proposals[0].status, 'draft'); assert.equal(saved.invoices.length, 0);
     assert.ok(saved.audit.some(a => a.actor === 'Elastic AI')); fail = true;
     assert.equal((await POST(req({ type: 'analyze', request: 'Add customer checkout.' }))).status, 400);
     assert.deepEqual(read().proposals, saved.proposals); assert.equal(read().processing, undefined); assert.equal(read().invoices.length, 0);
@@ -175,6 +175,7 @@ test('owner flow rejects injected authority fields atomically and keeps schema-v
     const saved = read();
     assert.equal(saved.proposals.length, original.proposals.length + 1);
     const draft = saved.proposals.find(p => p.request === request)!;
+    assert.ok(draft.analysis);
     assert.equal(draft.analysis.classification, 'included');
     assert.equal(draft.status, 'draft');
     assert.equal(draft.amountCents, 0);

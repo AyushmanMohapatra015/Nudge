@@ -5,6 +5,7 @@ import { db, mode, log, requireIdle } from './store';
 import { deliveryCalendarSchema, deliverySnapshotSchema, validateDeliverySnapshot, type DeliverySnapshot, type DeliveryValidation } from './delivery-plan';
 import { readDeliveryPlan, validateStoredDeliveryPlan, deliveryImpact, type DeliveryPlan } from './delivery-plan-state';
 import { deliveryPlanningSchema } from './delivery-view';
+import { buildStageCandidateFromImpact, DeliveryImpactError, simulateDeliveryImpact, simulateImpactScenarioSchema, type StageCandidateDraft } from './delivery-impact';
 
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 const reference = z.union([z.string().uuid(), z.string().regex(/^new:[A-Za-z0-9_-]{1,40}$/)]);
@@ -20,7 +21,17 @@ export const deliveryCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('apply'), expectedWorkspaceVersion: version, previewId: z.string().uuid(), confirmed: z.literal(true) }).strict(),
   z.object({ type: z.literal('discard'), expectedWorkspaceVersion: version, previewId: z.string().uuid(), confirmed: z.literal(true) }).strict(),
 ]);
+export const deliverySimulationCommandSchema = z.object({
+  type: z.literal('simulateImpact'),
+  scenario: simulateImpactScenarioSchema,
+  stageDraftProposalId: z.string().uuid().optional(),
+}).strict();
+export const deliveryPostSchema = z.discriminatedUnion('type', [
+  ...deliveryCommandSchema.options,
+  deliverySimulationCommandSchema,
+]);
 export type DeliveryCommand = z.infer<typeof deliveryCommandSchema>;
+export type DeliverySimulationCommand = z.infer<typeof deliverySimulationCommandSchema>;
 export class DeliveryCommandError extends Error {
   constructor(message: string, public readonly status: number) { super(message); }
 }
@@ -129,9 +140,80 @@ function changePlan(state: Workspace, action: DeliveryCommand) {
   }
 }
 
+/** Read-only what-if simulation: never opens a write transaction, mutates SQLite, or requires requireIdle. */
+function runImpactSimulation(action: DeliverySimulationCommand) {
+  const state = existingWorkspace();
+  const current = readDeliveryPlan(state);
+  if (current.status === 'review-needed') {
+    throw new DeliveryCommandError('Stored delivery plan requires review before simulating impact.', 409);
+  }
+  if (current.status !== 'ready' || !current.plan.current || !current.plan.calendar) {
+    throw new DeliveryCommandError('Apply a delivery plan before simulating impact.', 404);
+  }
+  try {
+    const simulation = simulateDeliveryImpact(
+      current.plan.calendar,
+      current.plan.current.snapshot,
+      action.scenario,
+      state.promiseDate,
+    );
+    let stagePreviewDraft: (StageCandidateDraft & {
+      expectedWorkspaceVersion: number;
+      expectedPlanRevision: number;
+      expectedPreviewId: string | null;
+    }) | null = null;
+    if (action.stageDraftProposalId && simulation.scenario.mode === 'addTask') {
+      const proposal = state.proposals.find(p => p.id === action.stageDraftProposalId);
+      if (proposal) {
+        try {
+          const draft = buildStageCandidateFromImpact(
+            current.plan.calendar,
+            current.plan.current.snapshot,
+            simulation,
+            proposal,
+          );
+          const candidateCommand: Extract<DeliveryCommand, { type: 'stage' }> = {
+            type: 'stage',
+            expectedWorkspaceVersion: state.version,
+            expectedPlanRevision: current.plan.revision,
+            expectedPreviewId: current.plan.preview?.id || null,
+            ...draft,
+          };
+          validateDeliverySnapshot(
+            draft.calendar,
+            canonicalCandidate(candidateCommand, current.plan),
+            state,
+            { phase: 'preview', current: current.plan.current.snapshot, frozenCalendar: current.plan.calendar },
+          );
+          stagePreviewDraft = {
+            expectedWorkspaceVersion: state.version,
+            expectedPlanRevision: current.plan.revision,
+            expectedPreviewId: current.plan.preview?.id || null,
+            ...draft,
+          };
+        } catch {
+          stagePreviewDraft = null;
+        }
+      }
+    }
+    return {
+      version: state.version,
+      planRevision: current.plan.revision,
+      mode: state.mode,
+      stateSource: 'local-records' as const,
+      ...simulation,
+      ...(action.stageDraftProposalId !== undefined ? { stagePreviewDraft } : {}),
+    };
+  } catch (error) {
+    if (error instanceof DeliveryImpactError) throw new DeliveryCommandError(error.message, 400);
+    throw error;
+  }
+}
+
 export function executeDeliveryCommand(input: unknown) {
-  const parsed = deliveryCommandSchema.safeParse(input);
+  const parsed = deliveryPostSchema.safeParse(input);
   if (!parsed.success) throw new DeliveryCommandError('Invalid delivery command.', 400);
+  if (parsed.data.type === 'simulateImpact') return runImpactSimulation(parsed.data);
   const connection = db(); connection.exec('BEGIN IMMEDIATE');
   try {
     const state = existingWorkspace();

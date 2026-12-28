@@ -93,6 +93,15 @@ test('scanner-like client GETs cannot accept work and approved views still omit 
       }
       assert.equal('request' in view.proposals[0], false);
       assert.equal('analysis' in view.proposals[0], false);
+      assert.equal(view.acceptanceReceipt.status, 'pending-agreement');
+      assert.equal(view.acceptanceReceipt.agreedScope, null);
+      assert.equal(view.acceptanceReceipt.changeHistory.length, 1);
+      assert.equal('request' in view.acceptanceReceipt.changeHistory[0], false);
+      assert.equal('analysis' in view.acceptanceReceipt.changeHistory[0], false);
+      assert.equal('draftProvenance' in view.acceptanceReceipt.changeHistory[0], false);
+      for (const privateMarker of ['fictional-private-request-marker', 'fictional-private-analysis-marker', 'fictional-owner-integration-marker']) {
+        assert.equal(JSON.stringify(view.acceptanceReceipt).includes(privateMarker), false);
+      }
       assert.deepEqual(read(), baseline, 'GET must not record decisions or advance workspace version');
     }
     assert.equal(networkCalls(), 0);

@@ -10,6 +10,9 @@ test('owner/client API errors keep malformed input and storage diagnostics priva
   const names = ['NUDGE_MODE', 'NUDGE_DB_PATH'];
   const before = Object.fromEntries(names.map(name => [name, process.env[name]]));
   const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  const diagnostics: string[] = [];
+  console.error = (...args: unknown[]) => { diagnostics.push(args.map(a => String(a)).join(' ')); };
   Object.assign(process.env, { NUDGE_MODE: 'demo', NUDGE_DB_PATH: `./data/api-errors-${randomUUID()}.sqlite` });
   let fetches = 0;
   globalThis.fetch = async () => { fetches++; throw Error('Provider forbidden in error-boundary regression'); };
@@ -94,7 +97,18 @@ test('owner/client API errors keep malformed input and storage diagnostics priva
       assert.equal(JSON.stringify(read()), acceptedState);
     });
     assert.equal(fetches, 0);
+    assert.ok(diagnostics.length > 0, 'expected safe diagnostics on 503 boundaries');
+    for (const line of diagnostics) {
+      assert.equal(line.includes(secret), false);
+      assert.equal(line.includes('workspaces'), false);
+      assert.equal(line.includes('http://'), false);
+      assert.equal(line.includes('https://'), false);
+      const parsed = JSON.parse(line) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(parsed).sort(), ['category', 'event', 'route']);
+      assert.equal(parsed.event, 'nudge_api_error');
+    }
   } finally {
+    console.error = originalConsoleError;
     globalThis.fetch = originalFetch;
     for (const name of names) { if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]; }
   }

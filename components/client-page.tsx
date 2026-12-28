@@ -25,7 +25,15 @@ export default function ClientPage({ token }: { token: string }) {
       else { setData(result.data); setLoadError(''); }
     }, e => setLoadError(e instanceof Error ? e.message : 'Unable to load project.'));
   }, [token]);
-  useEffect(() => { refresh(); const timer = setInterval(refresh, 5000); const reader = reads.current; return () => { clearInterval(timer); reader.cancel(); }; }, [refresh]);
+  useEffect(() => {
+    refresh();
+    const poll = () => { if (document.visibilityState === 'visible') refresh(); };
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    const timer = setInterval(poll, 5000);
+    document.addEventListener('visibilitychange', onVisibility);
+    const reader = reads.current;
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); reader.cancel(); };
+  }, [refresh]);
   useEffect(() => {
     if (busy || !actionControl.current) return;
     const control = actionControl.current;

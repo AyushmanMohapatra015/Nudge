@@ -120,9 +120,10 @@ test('simulation precedence is preserved even for malformed simulated outputs', 
 test('source buckets are fixed and group names do not assert provider mismatch', () => {
   const records = [row('plain_llm', '01', 1, { ...output('01'), source: 'elastic' }),
     row('plain_llm', '02', 1, { ...output('02'), source: 'claude' }),
+    row('plain_llm', '05', 1, { ...output('05'), source: 'nebius' }),
     row('plain_llm', '03'), row('plain_llm', '04', 1, { ...output('04'), source: 'private-source' })];
   const report = compare(records);
-  assert.deepEqual(present(report, 'plain_llm').claimedSources, { claude: 1, elastic: 1, simulation: 0, absent: 1, unrecognized: 1 });
+  assert.deepEqual(present(report, 'plain_llm').claimedSources, { claude: 1, elastic: 1, nebius: 1, simulation: 0, absent: 1, unrecognized: 1 });
   assert.equal(present(report, 'plain_llm').repeats[0].invalidOutputs, 1);
   assert.equal(JSON.stringify(report).includes('private-source'), false);
 });

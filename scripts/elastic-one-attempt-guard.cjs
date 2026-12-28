@@ -6,7 +6,7 @@ const { isDeepStrictEqual } = require('node:util');
 function createOneAttemptFetch({ endpoint, agentId, inferenceId, instructions, input, ledgerPath, delegate }) {
   if (typeof delegate !== 'function' || !require('node:path').isAbsolute(ledgerPath)) throw Error('Invalid attempt guard configuration');
   const expected = {
-    agent_id: agentId, _execution_mode: 'local', inference_id: inferenceId,
+    agent_id: agentId, _execution_mode: 'local', ...(inferenceId ? { inference_id: inferenceId } : {}),
     access_control: { access_mode: 'private' },
     configuration_overrides: { instructions, tools: [{ tool_ids: [] }], skill_ids: [], enable_elastic_capabilities: false },
     input: JSON.stringify(input),

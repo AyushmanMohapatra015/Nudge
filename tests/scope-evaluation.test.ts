@@ -10,6 +10,7 @@ test('all 25 scope cases have unique labels and real required clauses; scorer de
   assert.equal(scopeCases.length, 25); assert.equal(new Set(scopeCases.map(c => c.id)).size, 25);
   for (const c of scopeCases) { assert.ok(c.requiredReferences.length); assert.ok(c.requiredReferences.every(id => scopeAgreement.clauses.some(s => s.id === id))); }
   assert.equal(scoreScope('08', output).automatedChecksPassed, true);
+  assert.equal(scoreScope('08', { ...output, source: 'nebius' }).automatedChecksPassed, true);
   assert.equal(scoreScope('08', { ...output, classification: 'included' }).classificationCorrect, false);
   for (const candidate of [{ ...output, references: ['S99'] }, { ...output, references: ['S1'] }, { ...output, references: ['S5', 'S5'] }, { ...output, priceCents: 90000 }, { ...output, source: 'simulation' }]) assert.equal(scoreScope('08', candidate).automatedChecksPassed, false);
   assert.throws(() => scoreScope('99', output), /Unknown/);

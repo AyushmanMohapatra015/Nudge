@@ -1,30 +1,9 @@
 {
-  "reviewDate": "2026-10-31",
+  "reviewDate": "2026-12-28",
   "source": "package-lock.json",
-  "sourceSha256": "58591611f95df682b38207f3b3303e3cb8ed492d3ccff25617fd107b26c134b6",
-  "scope": "Lockfile metadata only; excludes bundled package contents and separately installed Newman runner. Optional platform entries may not be installed. Supplementary Bryntum vendor notices are retained separately; not a complete bundled/binary audit.",
+  "sourceSha256": "b633e756a46e9f874df3628ebf127bb11eeffb110724c470a0afebd20a901595",
+  "scope": "Lockfile metadata only; excludes bundled package contents and separately installed Newman runner. Optional platform entries may not be installed. Commercial AG Studio and Bryntum packages have been removed; not a complete bundled/binary audit.",
   "packages": [
-    {
-      "path": "node_modules/@bryntum/gantt",
-      "version": "7.3.7",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/@bryntum/gantt-react",
-      "version": "7.3.7",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/@bryntum/gantt-trial-lib",
-      "version": "1.0.1",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
     {
       "path": "node_modules/@emnapi/runtime",
       "version": "1.11.3",
@@ -502,83 +481,6 @@
       "optional": false
     },
     {
-      "path": "node_modules/ag-charts-community",
-      "version": "14.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-charts-core",
-      "version": "14.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-charts-enterprise",
-      "version": "14.2.0",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-charts-locale",
-      "version": "14.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-charts-types",
-      "version": "14.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-grid-community",
-      "version": "36.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-grid-enterprise",
-      "version": "36.2.0",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-grid-react",
-      "version": "36.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-stack",
-      "version": "36.2.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-studio",
-      "version": "3.0.0",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/ag-studio-react",
-      "version": "3.0.0",
-      "license": "Commercial",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
       "path": "node_modules/axe-core",
       "version": "4.14.0",
       "license": "MPL-2.0",
@@ -635,20 +537,6 @@
       "optional": true
     },
     {
-      "path": "node_modules/js-tokens",
-      "version": "4.0.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/loose-envify",
-      "version": "1.4.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
       "path": "node_modules/lucide-react",
       "version": "0.468.0",
       "license": "ISC",
@@ -665,13 +553,6 @@
     {
       "path": "node_modules/next",
       "version": "16.4.1",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/object-assign",
-      "version": "4.1.1",
       "license": "MIT",
       "developmentOnly": false,
       "optional": false
@@ -705,13 +586,6 @@
       "optional": false
     },
     {
-      "path": "node_modules/prop-types",
-      "version": "15.8.1",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
       "path": "node_modules/react",
       "version": "19.3.0",
       "license": "MIT",
@@ -721,13 +595,6 @@
     {
       "path": "node_modules/react-dom",
       "version": "19.3.0",
-      "license": "MIT",
-      "developmentOnly": false,
-      "optional": false
-    },
-    {
-      "path": "node_modules/react-is",
-      "version": "16.13.1",
       "license": "MIT",
       "developmentOnly": false,
       "optional": false

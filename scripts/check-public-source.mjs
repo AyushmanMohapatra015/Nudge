@@ -26,7 +26,7 @@ export function sourceFindings(path, text) {
   const findings = [];
   text.split(/\r?\n/).forEach((line, index) => {
     for (const [category, pattern] of rules) if (pattern.test(line)) findings.push({ path, line: index + 1, category });
-    if (path === '.env.example' && /^(?:PAYPAL_(?:CLIENT_ID|CLIENT_SECRET|MERCHANT_EMAIL|WEBHOOK_ID)|POSTMAN_INVOICE_ID|ANTHROPIC_API_KEY|ASTRO_GATEWAY_API_KEY|ELASTIC_API_KEY|NUDGE_ADMIN_TOKEN|NUDGE_AG_STUDIO_LICENSE|NUDGE_SANDBOX_REFERENCE_INVOICE_ID)\s*=\s*[^\s#]/.test(line)) findings.push({ path, line: index + 1, category: 'filled-example-secret-or-identifier' });
+    if (path === '.env.example' && /^(?:PAYPAL_(?:CLIENT_ID|CLIENT_SECRET|MERCHANT_EMAIL|WEBHOOK_ID)|POSTMAN_INVOICE_ID|ANTHROPIC_API_KEY|ASTRO_GATEWAY_API_KEY|ELASTIC_API_KEY|NEBIUS_API_KEY|SARVAM_API_KEY|NUDGE_ADMIN_TOKEN|NUDGE_AG_STUDIO_LICENSE|NUDGE_SANDBOX_REFERENCE_INVOICE_ID)\s*=\s*[^\s#]/.test(line)) findings.push({ path, line: index + 1, category: 'filled-example-secret-or-identifier' });
   });
   return findings;
 }

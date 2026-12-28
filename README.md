@@ -12,7 +12,7 @@ This is a working hackathon prototype, not a production financial service. MIT l
 
 [SPONSOR_ATTRIBUTION.md](docs/SPONSOR_ATTRIBUTION.md) records actual sponsor contributions, permitted claims and outstanding judge/licence/access confirmations. It separates working local integrations from paused AI, prospective Render hosting and unused sponsor candidates; source reproducibility does not itself clear publication or commercial evaluation rights.
 
-The MIT licence covers Nudge's original code. Bryntum is a separate proprietary dependency: the sponsor has permitted free hackathon evaluation and a public non-commercial judge demo through December15,2026; see [permission checkpoint](docs/BRYNTUM_EVALUATION_PERMISSION.md). AG Studio public demo and judge licence coverage remain unconfirmed. See [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), [dependency inventory](DEPENDENCY_LICENSE_INVENTORY.json), [retained direct runtime notices](THIRD_PARTY_LICENSE_TEXTS.txt) and [Bryntum third-party notices](docs/THIRD_PARTY_BRYNTUM_NOTICES.md). Do not publish your evaluation key or vendor packages in the repository.
+The MIT licence covers Nudge's original code. AG Studio and Bryntum were previously used for optional report-builder and Gantt timeline views and have been removed from active runtime, build, and test dependencies. See [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), [dependency inventory](DEPENDENCY_LICENSE_INVENTORY.json), and [retained direct runtime notices](THIRD_PARTY_LICENSE_TEXTS.txt).
 
 Before sharing source, run `npm run privacy:check` and read [PUBLIC_SOURCE_REVIEW.md](docs/PUBLIC_SOURCE_REVIEW.md) for its scope and remaining history/artifact checks. The authoritative task sequence and sponsor integration gates are in [REVIEW_ACTION_PLAN.md](docs/REVIEW_ACTION_PLAN.md).
 
@@ -28,14 +28,10 @@ The latest [publication/security review](docs/PUBLICATION_SECURITY_REVIEW.md) re
 security updates and remaining release gates; the repository is not automatically
 cleared for publication by a passing dependency or source scan.
 
-Before installing, read [Bryntum local evaluation setup](docs/BRYNTUM_JUDGE_SETUP.md): acquire the proprietary dependency separately under applicable terms using the pinned public trial packages. No owner's vendor files, credentials or private environment are supplied. Independent judge setup, effective trial expiry and hosted access remain pending.
-
 Requires Node.js **22.16 or later** (Node 24 recommended) and npm. SQLite is built into Node; no database service is needed for this slice. The minimum includes the database backup API used by maintenance tools and their tests.
 
 ```sh
-npm ci --ignore-scripts
-npm rebuild @bryntum/gantt-trial-lib --foreground-scripts --ignore-scripts=false
-npm rebuild --foreground-scripts --ignore-scripts=false
+npm ci
 npm run dev
 ```
 
@@ -43,7 +39,7 @@ On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm.ps1`
 
 Open http://127.0.0.1:3000. By default the app runs in **simulation mode**. No AI provider call, email, or PayPal transaction occurs in this mode. The UI explicitly labels simulation. Records persist in `data/nudge.sqlite`, which is excluded from Git.
 
-The committed lockfile is required for `npm ci`. Complete all three setup commands: the first unpacks dependencies, the second prepares the trial helper, and the third executes all normal dependency lifecycles. Unpacking alone is not a functioning trial. This order avoids an observed parent-before-helper preparation failure; no vendor code or expiry checks are patched. See [clean-source verification](docs/CLEAN_CHECKOUT_VERIFICATION.md) for the preparation check and limits. Do not copy another developer's `.env.local` or database. Docker and PayPal/AI credentials are not needed for simulation; commercial-dependency evaluation terms still apply. Stop the local server with Ctrl+C. For a production-mode local check, run `npm run build`, then `npm run start -- --hostname 127.0.0.1`; use the same URL.
+The committed lockfile is required for `npm ci`. See [clean-source verification](docs/CLEAN_CHECKOUT_VERIFICATION.md) for the isolated install check and limits. Do not copy another developer's `.env.local` or database. Docker and PayPal/AI credentials are not needed for simulation. Stop the local server with Ctrl+C. For a production-mode local check, run `npm run build`, then `npm run start -- --hostname 127.0.0.1`; use the same URL.
 
 ## Explore the workflow (no credentials)
 
@@ -59,11 +55,9 @@ The committed lockfile is required for `npm ci`. Complete all three setup comman
 
 You can also create an invoice for the accepted original agreement from Payments. Original work and additional work have separate invoices to avoid billing a change as part of the original price.
 
-## Explore AG Studio analytics
+## Explore analytics
 
-Open the workspace first, then choose **Analytics**. Totals and the complete snapshot tables are available without loading the report builder. Choose **Load interactive reports** for AG Studio charts, widgets and layout tools. Report editing does not alter financial records. It reads the protected local analytics snapshot without checking PayPal or calling AI. In sandbox mode the existing owner session is required. If report loading fails, the tables remain available and **Reload page to retry reports** starts a fresh attempt; page reload/navigation resets report layout edits.
-
-AG Studio is a commercial dependency with local evaluation support. For a licensed hosted demo, privately configure `NUDGE_AG_STUDIO_LICENSE` in `.env.local` and restart; never commit its value. The browser runtime licence is intentionally visible to the vendor component. The owner confirmed licence receipt and watermark removal and reported a November21,2026 expiry; current terms, hosted/public-source permission and judging coverage remain pending. Custom widgets are implemented; live dashboard AI remains disconnected. See [AG_STUDIO_INTEGRATION.md](docs/AG_STUDIO_INTEGRATION.md) and the current sponsor matrix for evidence and limits.
+Open the workspace first, then choose **Analytics**. `/analytics` renders complete workspace totals, the native **Invoice checks** and **Awaiting client acceptance** panels, and the complete snapshot tables (`Invoice records · USD` and `Change quote records · USD`) directly from the protected local analytics snapshot without checking PayPal, calling AI, or altering financial records. In sandbox mode the existing owner session is required.
 
 ## Connect actual PayPal sandbox and AI
 
@@ -176,7 +170,7 @@ Reminder drafting is currently a deterministic editable template, not AI-written
 
 See [the architecture and evidence audit](docs/ARCHITECTURE_REVIEW.md) for source authority, actual sponsor use and the distinction between implemented, offline-tested and live-verified behavior.
 
-The owner-only **Delivery** page at `/delivery` supports owner-entered estimates after agreement acceptance, separate save-preview/apply/discard decisions, current/original/proposed date tables, an optional read-only Bryntum Gantt timeline and local payment context. It never checks PayPal or saves chart edits. A fresh workspace correctly shows no plan. Extra work must be reviewed and client-accepted before applying; stale or unconfirmed outcomes require refresh and review. The backend enforces server IDs, versions, scope, calendar and transaction checks. Unsaved edits stay in page memory and are lost on navigation. See [planning evidence](docs/DELIVERY_PLANNING_REVIEW.md), [delivery view evidence](docs/DELIVERY_VIEW_REVIEW.md), [API evidence](docs/DELIVERY_API_REVIEW.md) and [Bryntum integration plan](docs/BRYNTUM_PLAN.md). Bryntum public non-commercial judging permission is recorded in [BRYNTUM_EVALUATION_PERMISSION.md](docs/BRYNTUM_EVALUATION_PERMISSION.md); technical expiry and separate local acquisition checks remain.
+The owner-only **Delivery** page at `/delivery` supports owner-entered estimates after agreement acceptance, separate save-preview/apply/discard decisions, current/original/proposed date tables, finish-to-start dependency lists, and local payment context. It never checks PayPal. A fresh workspace correctly shows no plan. Extra work must be reviewed and client-accepted before applying; stale or unconfirmed outcomes require refresh and review. The backend enforces server IDs, versions, scope, calendar and transaction checks. Unsaved edits stay in page memory and are lost on navigation. See [planning evidence](docs/DELIVERY_PLANNING_REVIEW.md), [delivery view evidence](docs/DELIVERY_VIEW_REVIEW.md), and [API evidence](docs/DELIVERY_API_REVIEW.md).
 
 ```mermaid
 flowchart LR
@@ -210,7 +204,7 @@ npm run test:browser
 
 Browser tests start an isolated simulation server on port 3100 and use a separate SQLite database. By default on Windows they use installed Microsoft Edge. Set `NUDGE_BROWSER_PATH` to a Chromium browser executable on other platforms. Tests cover the two-party workflow, invoice acceptance gates, stale reminders after policy changes/payment, private links, cross-origin requests, and mobile overflow. Screenshots go to ignored `test-results/`.
 
-The sandbox-only delivery owner fixture runs separately from that demo server. After a passing `npm.cmd run postman:workflow`, use its printed disposable build directory with `node scripts/check-delivery-browser.mjs data/postman-workflow/<run-id>/app-source`. This targeted Windows/Edge runner checks matching source, creates fresh demo/sandbox databases, runs eleven delivery/core scenarios and verifies provider-fetch silence and closure of its own test ports. See [delivery backend coverage](docs/DELIVERY_BACKEND_REVIEW.md) for the contract matrix and [delivery accessibility review](docs/DELIVERY_ACCESSIBILITY_REVIEW.md) for keyboard/recovery checks and two unresolved vendor ARIA findings. A passing regression records those findings explicitly; it does not certify chart accessibility. The runner does not load your ordinary credentials or database.
+The sandbox-only delivery owner fixture runs separately from that demo server. After a passing `npm.cmd run postman:workflow`, use its printed disposable build directory with `node scripts/check-delivery-browser.mjs data/postman-workflow/<run-id>/app-source`. This targeted Windows/Edge runner checks matching source, creates fresh demo/sandbox databases, runs eleven delivery/core scenarios and verifies provider-fetch silence and closure of its own test ports. See [delivery backend coverage](docs/DELIVERY_BACKEND_REVIEW.md) for the contract matrix and [delivery accessibility review](docs/DELIVERY_ACCESSIBILITY_REVIEW.md) for keyboard and recovery checks. The runner does not load your ordinary credentials or database.
 
 Unit tests cover financial validation, clause citation validation, ambiguous scope, reminder rules, and partial-payment mapping. These tests alone do not establish live provider connectivity or model quality.
 
@@ -237,7 +231,7 @@ See [AI_DATA_HANDLING.md](docs/AI_DATA_HANDLING.md) for scope-comparison payload
 
 See [DATA_LIFECYCLE_REVIEW.md](docs/DATA_LIFECYCLE_REVIEW.md) for retention, reviewed removal/recovery and log boundaries. Routine Next development logging is disabled to avoid exposing private client-link URLs; restart an existing dev server to load this setting. Hosted access logs still require review. Demo reset is not complete deletion, and backups are not encrypted.
 
-Analytics includes an AG Studio Invoice checks widget for recorded status issues and receivables with unknown due dates. It uses the complete local snapshot, unaffected by report filters, and cannot send reminders or change payments. See [INVOICE_CHECKS_WIDGET_REVIEW.md](docs/INVOICE_CHECKS_WIDGET_REVIEW.md) for evidence and limits.
+Analytics includes a native Invoice checks panel for recorded status issues and receivables with unknown due dates. It uses the complete local snapshot and cannot send reminders or change payments.
 
 - [PayPal Invoicing](https://developer.paypal.com/api/invoicing/)
 - [Create invoice](https://developer.paypal.com/api/invoicing/v2/invoices-create/)

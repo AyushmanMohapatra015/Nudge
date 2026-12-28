@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync, lstatSync, realpathSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync, lstatSync, realpathSync, symlinkSync } from 'node:fs';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPublicSource } from './check-public-source.mjs';
@@ -71,31 +71,28 @@ async function main() {
   }
   await step('locked-install', ['ci', '--ignore-scripts', '--prefer-offline', '--include=dev', '--no-audit', '--no-fund', '--fetch-retries=0', '--fetch-timeout=120000', '--cache', resolve(root, 'data/clean-source-npm-cache'), '--userconfig', resolve(runDir, 'empty-user.npmrc'), '--globalconfig', resolve(runDir, 'empty-global.npmrc'), '--registry', 'https://registry.npmjs.org'], 600000);
   if (lstatSync(resolve(source, 'node_modules')).isSymbolicLink()) throw Error('fresh-dependencies');
-  // npm ran the parent before its helper in observed fresh installs. Unpacking
-  // alone is not a working trial: complete every normal lifecycle, helper first.
   const lifecycleConfig = ['--foreground-scripts', '--ignore-scripts=false', '--no-audit', '--no-fund', '--userconfig', resolve(runDir, 'empty-user.npmrc'), '--globalconfig', resolve(runDir, 'empty-global.npmrc')];
-  await step('trial-helper-lifecycle', ['rebuild', '@bryntum/gantt-trial-lib', ...lifecycleConfig]);
-  const preparedHelper = readFileSync(resolve(source, 'node_modules/@bryntum/gantt-trial-lib/build.js'), 'utf8');
-  if (preparedHelper.includes('%UUID%')) throw Error('trial-helper-unprepared');
   await step('dependency-lifecycles', ['rebuild', ...lifecycleConfig]);
-  // Check only preparation markers, never copy generated trial identifiers into
-  // reports or modify vendor files. A successful install alone is insufficient.
-  const packageVersion = name => JSON.parse(readFileSync(resolve(source, 'node_modules', name, 'package.json'), 'utf8')).version;
-  const gantt = readFileSync(resolve(source, 'node_modules/@bryntum/gantt/gantt.module.js'), 'utf8');
-  const helper = readFileSync(resolve(source, 'node_modules/@bryntum/gantt-trial-lib/build.js'), 'utf8');
-  const preparation = {
-    ganttVersion: packageVersion('@bryntum/gantt'),
-    reactVersion: packageVersion('@bryntum/gantt-react'),
-    helperVersion: packageVersion('@bryntum/gantt-trial-lib'),
-    helperPrepared: !helper.includes('%UUID%'),
-    preparedHelperUnchanged: helper === preparedHelper,
-    bundlePrepared: !gantt.includes('%UUID%') && !gantt.includes('%LICENSE%'),
-  };
-  preparation.success = preparation.ganttVersion === '7.3.7' && preparation.reactVersion === '7.3.7' && preparation.helperVersion === '1.0.1' && preparation.helperPrepared && preparation.preparedHelperUnchanged && preparation.bundlePrepared;
-  writeFileSync(resolve(runDir, 'trial-preparation.json'), JSON.stringify(preparation, null, 2));
-  if (!preparation.success) throw Error('trial-preparation');
-  results.push({ check: 'trial-preparation', passed: true });
-  console.log('Trial preparation passed.');
+  const forbiddenVendorPackages = [
+    '@bryntum/gantt', '@bryntum/gantt-react', '@bryntum/gantt-trial-lib',
+    'ag-studio', 'ag-studio-react',
+    'ag-charts-community', 'ag-charts-core', 'ag-charts-enterprise', 'ag-charts-locale', 'ag-charts-types',
+    'ag-grid-community', 'ag-grid-enterprise', 'ag-grid-react',
+  ];
+  const pkgJson = JSON.parse(readFileSync(resolve(source, 'package.json'), 'utf8'));
+  const declaredDeps = new Set(['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap(section => Object.keys(pkgJson[section] ?? {})));
+  const nodeModulesEntries = readdirSync(resolve(source, 'node_modules'));
+  const foundInPackageJson = [...declaredDeps].filter(name => forbiddenVendorPackages.includes(name) || name.startsWith('ag-charts-') || name.startsWith('ag-grid-'));
+  const foundInNodeModules = [
+    ...forbiddenVendorPackages.filter(name => existsSync(resolve(source, 'node_modules', name))),
+    ...nodeModulesEntries.filter(name => name.startsWith('ag-charts-') || name.startsWith('ag-grid-')),
+  ];
+  const vendorAudit = { checkedCount: forbiddenVendorPackages.length, foundInPackageJson: [...new Set(foundInPackageJson)], foundInNodeModules: [...new Set(foundInNodeModules)] };
+  vendorAudit.success = vendorAudit.foundInPackageJson.length === 0 && vendorAudit.foundInNodeModules.length === 0;
+  writeFileSync(resolve(runDir, 'vendor-removal-check.json'), JSON.stringify(vendorAudit, null, 2));
+  if (!vendorAudit.success) throw Error('forbidden-vendor-packages');
+  results.push({ check: 'vendor-removal-check', passed: true });
+  console.log('Vendor removal check passed.');
   await step('typecheck', ['run', 'typecheck']);
   await step('offline-tests', ['test']);
   await step('production-workflow', ['run', 'postman:workflow']);

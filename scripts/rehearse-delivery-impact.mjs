@@ -59,7 +59,7 @@ async function inspectPage(path, label, use) {
   const page = await context.newPage(), requested = new Set();
   page.on('response', response => { const url = new URL(response.url()); if (url.origin === origin && url.pathname.startsWith('/_next/static/') && ['.js','.css'].includes(extname(url.pathname))) requested.add(url.pathname); });
   await page.goto(origin + path); await use(page); sample(label);
-  const assets = [...requested].map(path => { const local = realpathSync(resolve(app, '.next/static', path.slice('/_next/static/'.length))); assert.ok(local.startsWith(resolve(app, '.next/static') + sep)); const data = readFileSync(local); return { path, bytes: data.length, gzipBytes: gzipSync(data).length }; });
+  const assets = [...requested].map(path => { const local = realpathSync(resolve(app, '.next/static', decodeURIComponent(path.slice('/_next/static/'.length)))); assert.ok(local.startsWith(resolve(app, '.next/static') + sep)); const data = readFileSync(local); return { path, bytes: data.length, gzipBytes: gzipSync(data).length }; });
   routeAssets.push({ label, assets, bytes: assets.reduce((n, a) => n + a.bytes, 0), gzipBytes: assets.reduce((n, a) => n + a.gzipBytes, 0) });
   await page.close();
 }
@@ -114,13 +114,12 @@ try {
   preview = await stage({ expectedWorkspaceVersion: state.version, expectedPlanRevision: 1, expectedPreviewId: state.deliveryPlan.preview.id, calendar, candidate: restage });
   assert.equal(preview.plan.preview.diff.finishDeltaCalendarDays, 5);
   const beforeApply = await workspace();
-  await inspectPage('/delivery', 'delivery-chart-after-reviewed-apply', async page => {
+  await inspectPage('/delivery', 'delivery-table-after-reviewed-apply', async page => {
     await page.getByRole('button', { name: 'Proposed preview', exact: true }).click();
     await page.getByLabel('I reviewed this preview and want to apply it internally.', { exact: true }).check();
     await page.getByRole('button', { name: 'Apply internal plan', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'Internal plan applied.' }).waitFor();
-    await page.getByRole('button', { name: 'Show Gantt timeline' }).click();
-    await page.getByRole('status').filter({ hasText: 'Read-only timeline ready.' }).waitFor({ timeout: 45000 });
+    await page.locator('#delivery-date-table').waitFor();
     assert.ok((await page.getByRole('table', { name: 'Current delivery dates' }).innerText()).includes('2026-10-27'));
     await page.getByRole('button', { name: 'Original plan', exact: true }).click();
     assert.ok((await page.getByRole('table', { name: 'Original delivery dates' }).innerText()).includes('2026-10-22'));
@@ -135,11 +134,10 @@ try {
   await json('/api/workspace', { type: 'simulatePayment', id: invoiceId }); state = await workspace();
   assert.equal(state.invoices[0].status, 'PAID'); assert.equal(state.invoices[0].outstandingCents, 0); assert.deepEqual(state.deliveryPlan, applied);
   const analytics = await json('/api/analytics'); assert.equal(analytics.totals.approvedExtraCents, 30000); assert.equal(analytics.totals.outstandingCents, 0);
-  await inspectPage('/analytics', 'analytics-studio-and-native-tables', async page => {
+  await inspectPage('/analytics', 'analytics-native-panels-and-tables', async page => {
     await page.getByRole('heading', { name: 'Financial reports' }).waitFor();
-    await page.getByRole('button', { name: 'Load interactive reports', exact: true }).click();
-    await page.getByRole('region', { name: 'AG Studio report builder' }).locator('.ag-studio-layout-widget').first().waitFor({ timeout: 30000 });
-    await page.getByText('Read complete snapshot as tables', { exact: true }).click();
+    await page.getByRole('region', { name: 'Invoice checks', exact: true }).waitFor();
+    await page.getByRole('region', { name: 'Changes awaiting client acceptance', exact: true }).waitFor();
     assert.ok((await page.getByRole('table', { name: 'Invoice records · USD' }).innerText()).includes('PAID'));
     assert.ok((await page.getByRole('table', { name: 'Change quote records · USD' }).innerText()).includes('$300.00'));
   });

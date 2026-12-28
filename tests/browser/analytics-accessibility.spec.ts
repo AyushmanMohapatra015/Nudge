@@ -12,51 +12,32 @@ async function audit(page: Page) {
   });
 }
 
-test('snapshot tables, keyboard skip, mobile report scrolling and bounded Studio accessibility findings', async ({ page, request }) => {
+test('native analytics panels, snapshot tables, keyboard skip and narrow reflow pass axe with zero violations', async ({ page, request }) => {
   await request.post('/api/workspace', { data: { type: 'reset' } });
   await request.post('/api/workspace', { data: { type: 'seedOverdue' } });
   await page.goto('/analytics');
-  await page.getByRole('button', { name: 'Load interactive reports', exact: true }).click();
-  await expect(page.getByRole('gridcell', { name: 'Invoice 1', exact: true })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole('region', { name: 'AG Studio report builder' }).getByText(/^Loading[.…]/).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Invoice checks', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes awaiting client acceptance', exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Invoice records · USD' })).toContainText('$800.00');
+  await expect(page.getByRole('table', { name: 'Change quote records · USD' })).toContainText('No change records.');
   await page.getByRole('link', { name: 'Skip to reports' }).focus();
   await expect(page.getByRole('link', { name: 'Skip to reports' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Invoice and change reports' })).toBeFocused();
-  await page.getByText('Read complete snapshot as tables', { exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Invoice records · USD' })).toContainText('$800.00');
-  await expect(page.getByRole('table', { name: 'Change quote records · USD' })).toContainText('No change records.');
   expect(await audit(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Edit report layout' }).click();
-  // Do not exclude the vendor panel from scans. Bound its known nested button defect
-  // explicitly so new findings or affected controls fail this regression check.
-  const assertKnownVendorIssue = async () => {
-    const violations = await audit(page);
-    expect(violations.map(v => v.id)).toEqual(['nested-interactive']);
-    expect(violations[0].nodes).toHaveLength(2);
-    for (const node of violations[0].nodes) {
-      expect(node.html).toContain('aria-controls="ag-');
-      expect(node.target).toHaveLength(1);
-      await expect(page.locator(String(node.target[0])).getByRole('button', { name: 'Add computed column', exact: true })).toHaveCount(1);
-    }
-  };
-  await assertKnownVendorIssue();
   await page.setViewportSize({ width: 320, height: 900 });
-  const reports = page.getByRole('region', { name: 'AG Studio report builder' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  await reports.focus();
+  const tableRegion = page.getByRole('region', { name: 'Invoice snapshot table', exact: true });
+  await tableRegion.focus();
   await page.keyboard.press('ArrowRight');
-  await expect.poll(() => reports.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
-  await reports.evaluate(element => { element.scrollLeft = element.scrollWidth; });
-  await expect(page.getByRole('gridcell', { name: 'Invoice 1', exact: true })).toBeVisible();
-  await assertKnownVendorIssue();
-  await page.screenshot({ path: test.info().outputPath('mobile-edit.png'), fullPage: true });
+  await expect.poll(() => tableRegion.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  expect(await audit(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('mobile-analytics.png'), fullPage: true });
 });
 
 test('refresh announces success and error retry retains keyboard focus', async ({ page, request }) => {
   await request.post('/api/workspace', { data: { type: 'reset' } });
   await page.goto('/analytics');
-  await page.getByRole('button', { name: 'Load interactive reports', exact: true }).click();
   const announcement = page.locator('.analytics-announcement');
   await expect(announcement).toContainText('Local snapshot loaded. Version');
   await page.route('**/api/analytics', route => route.fulfill({ status: 503, body: '{}' }));

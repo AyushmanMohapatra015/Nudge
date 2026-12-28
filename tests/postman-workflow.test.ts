@@ -50,7 +50,7 @@ test('disposable workflow strips inherited credentials and blocks provider fetch
   assert.equal(env.PAYPAL_CLIENT_SECRET, undefined); assert.equal(env.elastic_api_key, undefined); assert.equal(env.HTTP_PROXY, undefined); assert.equal(env.__NEXT_AGENT_UPGRADE, undefined);
   assert.equal(env.NUDGE_MODE, 'demo'); assert.equal(env.NUDGE_AI_ENABLED, 'false'); assert.equal(env.NUDGE_DB_PATH, resolve(dir, 'workflow.sqlite'));
   assert.throws(() => isolatedWorkflowEnv({}, process.cwd(), resolve('data/nudge.sqlite')), /Disposable/);
-  const child = spawnSync(process.execPath, ['-e', "Promise.allSettled([fetch('https://external.example'),fetch('http://127.0.0.1:9')]).then(r=>console.log(r.every(x=>x.status==='rejected'&&x.reason.message==='Provider fetch disabled in isolated workflow.')))"], { env, encoding: 'utf8', timeout: 10000 });
+  const child = spawnSync(process.execPath, ['-e', "Promise.allSettled([fetch('https://external.example'),fetch('http://127.0.0.1:9')]).then(r=>console.log(String(r.every(x=>x.status==='rejected'&&x.reason.message==='Provider fetch disabled in isolated workflow.'))))"], { env, encoding: 'utf8', timeout: 10000 });
   assert.equal(child.status, 0, child.stderr); assert.equal(child.stdout.trim(), 'true');
   assert.equal(readFileSync(resolve(dir, 'blocked-fetch.log'), 'utf8'), 'blocked\nblocked\n');
 });

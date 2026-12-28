@@ -62,21 +62,22 @@ async function measure(path, rate, repetition) {
   await cdp.send('Performance.enable');
   await page.goto(origin + path, {waitUntil:'domcontentloaded',timeout:45000});
   if (path === '/delivery') await page.getByRole('table',{name:'Current delivery dates'}).waitFor();
-  else await page.getByRole('button',{name:'Load interactive reports',exact:true}).waitFor();
+  else {
+    await page.getByRole('region',{name:'Invoice checks',exact:true}).waitFor();
+    await page.getByRole('region',{name:'Changes awaiting client acceptance',exact:true}).waitFor();
+    await page.getByRole('table',{name:'Invoice records · USD'}).waitFor();
+  }
   await painted(page); const nativeReadyMs = await stamp(page);
   const nativeResources = await page.evaluate(() => performance.getEntriesByType('resource').filter(e=>e.name.includes('/_next/static/')).map(e=>new URL(e.name).pathname));
-  let chartStart = 0;
-  if (path === '/delivery') { chartStart = await stamp(page); await page.getByRole('button',{name:'Show Gantt timeline',exact:true}).click(); await page.getByRole('status').filter({hasText:'Read-only timeline ready.'}).waitFor(); }
-  else { chartStart = await stamp(page); await page.getByRole('button',{name:'Load interactive reports',exact:true}).click(); await page.getByRole('region',{name:'AG Studio report builder'}).locator('.ag-studio-layout-widget').first().waitFor(); }
-  await painted(page); const chartReadyMs = await stamp(page);
   const interactionStart = await stamp(page);
   if (path === '/delivery') {
-    await page.getByRole('button',{name:'Hide Gantt timeline',exact:true}).click();
-    await page.getByRole('button',{name:'Show Gantt timeline',exact:true}).waitFor();
-    assert.equal(await page.locator('.b-gantt').count(),0);
+    await page.getByRole('button',{name:'Original plan',exact:true}).click();
+    await page.getByRole('table',{name:'Original delivery dates'}).waitFor();
+    await page.getByRole('button',{name:'Current plan',exact:true}).click();
+    await page.getByRole('table',{name:'Current delivery dates'}).waitFor();
   } else {
-    await page.getByRole('button',{name:'Edit report layout',exact:true}).click();
-    await page.getByRole('button',{name:'Finish editing layout',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Refresh local snapshot',exact:true}).click();
+    await page.locator('.analytics-announcement').filter({hasText:'Local snapshot loaded. Version'}).waitFor();
   }
   await painted(page); const interactionEnd = await stamp(page);
   const browserMetrics = await page.evaluate(() => ({
@@ -87,11 +88,11 @@ async function measure(path, rate, repetition) {
   }));
   const metrics = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.filter(m=>['ScriptDuration','TaskDuration','JSHeapUsedSize'].includes(m.name)).map(m=>[m.name,m.value]));
   const longTasks = browserMetrics.longTasks;
-  const result = {path,rate,repetition,nativeReadyMs,chartReadyMs,chartActivationMs:chartReadyMs-chartStart,interactionMs:interactionEnd-interactionStart,
+  const result = {path,rate,repetition,nativeReadyMs,interactionMs:interactionEnd-interactionStart,
     longTaskCount:longTasks.length,maxLongTaskMs:Math.max(0,...longTasks.map(t=>t.duration)),blockingTimeMs:longTasks.reduce((sum,t)=>sum+Math.max(0,t.duration-50),0),
     nativeResources,browserMetrics,metrics};
   results.push(result); await context.close(); context=null;
-  console.log(JSON.stringify({path,rate,repetition,nativeReadyMs:Math.round(nativeReadyMs),chartReadyMs:Math.round(chartReadyMs),interactionMs:Math.round(result.interactionMs)}));
+  console.log(JSON.stringify({path,rate,repetition,nativeReadyMs:Math.round(nativeReadyMs),interactionMs:Math.round(result.interactionMs)}));
 }
 try {
   for(let i=0;i<80;i++) { if(server.exitCode!==null)throw Error('Server exited'); try {if((await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1000)})).ok){started=true;break;}}catch{} await new Promise(done=>setTimeout(done,250)); }

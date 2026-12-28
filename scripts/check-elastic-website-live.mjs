@@ -33,12 +33,14 @@ const agentId = settings.ELASTIC_AGENT_ID, space = settings.ELASTIC_SPACE_ID || 
 assert(/^[a-zA-Z0-9_-]{1,128}$/.test(agentId) && agentId !== 'elastic-ai-agent');
 assert(!space || /^[a-zA-Z0-9_-]{1,128}$/.test(space));
 assert(settings.ELASTIC_API_KEY && !/\s/.test(settings.ELASTIC_API_KEY));
-const model = '.anthropic-claude-5-sonnet-chat_completion';
+// Mirror the production adapter: use Elastic's agent feature assignment unless
+// the local configuration explicitly selects an inference endpoint.
+const model = settings.ELASTIC_INFERENCE_ID || undefined;
 const requestText = 'Please add appointment booking with available time slots.';
 const agreement = { title: 'Fictional five-page marketing website', clientName: 'Fictional client', clientEmail: 'fictional-client@example.com', amountCents: 120000,
   clauses: [{ id: 'S1', text: 'Five responsive marketing pages are included.' }, { id: 'S2', text: 'Appointment booking, scheduling calendars and booking integrations are excluded.' }, { id: 'S3', text: 'Two minor revision rounds are included.' }] };
 const ledgerPath = resolve(run, 'attempt.json'), configPath = resolve(run, 'live-transport.json');
-const config = { transport: 'live-once', endpoint: cloud.origin + (space ? '/s/' + space : '') + '/api/agent_builder/converse', agentId, inferenceId: model, instructions: elasticScopeInstructions,
+const config = { transport: 'live-once', endpoint: cloud.origin + (space ? '/s/' + space : '') + '/api/agent_builder/converse', agentId, ...(model ? { inferenceId: model } : {}), instructions: elasticScopeInstructions,
   input: { approvedAgreement: { title: agreement.title, clauses: agreement.clauses }, clientRequest: requestText }, ledgerPath, usagePath: resolve(run, 'usage.json') };
 writeFileSync(configPath, JSON.stringify(config, null, 2), { flag: 'wx' });
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(SystemRoot|WINDIR|ComSpec|Path|PATHEXT|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE)$/i.test(key)));
@@ -46,7 +48,8 @@ const browserEnv = { ...env }, token = randomUUID() + randomUUID();
 const guard = resolve(root, 'scripts/elastic-live-review.cjs').split(sep).join('/'); assert(!/["\r\n]/.test(guard));
 Object.assign(env, { NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', NUDGE_MODE: 'sandbox', NUDGE_AI_ENABLED: 'true', NUDGE_AI_PROVIDER: 'elastic',
   NUDGE_ADMIN_TOKEN: token, NUDGE_DB_PATH: resolve(run, 'fictional.sqlite'), ELASTIC_KIBANA_URL: cloud.origin, ELASTIC_API_KEY: settings.ELASTIC_API_KEY, ELASTIC_SPACE_ID: space,
-  ELASTIC_AGENT_ID: agentId, ELASTIC_INFERENCE_ID: model, NUDGE_LIVE_AI_REVIEW_CONFIG: configPath, NODE_OPTIONS: '--require "' + guard + '"' });
+  ELASTIC_AGENT_ID: agentId, NUDGE_LIVE_AI_REVIEW_CONFIG: configPath, NODE_OPTIONS: '--require "' + guard + '"' });
+if (model) env.ELASTIC_INFERENCE_ID = model;
 const port = await new Promise((done, reject) => { const s = createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)); }); });
 const origin = 'http://127.0.0.1:' + port;
 const report = { mode: 'live-one-conversation', run, port, matchedFiles, modelVerified: false, realConversationAttempts: 0, checks: [], blockedBrowserRequests: [], browserErrors: [], browserClosed: false, serverClosed: false };
@@ -93,7 +96,7 @@ finally {
   report.realConversationAttempts = existsSync(ledgerPath) ? 1 : 0;
   if (existsSync(config.usagePath)) report.usage = JSON.parse(readFileSync(config.usagePath, 'utf8'));
   if (report.failure && report.usage?.status === 'awaiting_prompt') report.failure.category = 'elastic-interactive-response-rejected';
-  report.modelIdentity = 'Requested Sonnet endpoint; internal orchestration models not independently verified';
+  report.modelIdentity = model ? 'Explicit inference endpoint requested; internal orchestration models not independently verified' : 'Elastic feature assignment; internal orchestration models not independently verified';
   report.sourceFingerprint = createHash('sha256').update(readFileSync(resolve(root, 'lib/elastic-ai.ts'))).digest('hex');
   writeFileSync(resolve(run, 'summary.json'), JSON.stringify(report, null, 2), { flag: 'wx' });
   console.log(JSON.stringify({ run, success: report.success, checks: report.checks, failure: report.failure, comparisonHttpStatus: report.comparisonHttpStatus, realConversationAttempts: report.realConversationAttempts, usage: report.usage, modelVerified: report.modelVerified, browserClosed: report.browserClosed, serverClosed: report.serverClosed }, null, 2));

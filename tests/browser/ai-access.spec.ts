@@ -9,9 +9,11 @@ test('sandbox UI distinguishes configured credentials from permission to call AI
     await route.fulfill({ json: { ...state, mode: 'sandbox', agreementStatus: 'accepted', aiProviderLabel: 'Elastic Agent Builder', aiEnabled: enabled, connections: { paypal: true, ai: true, webhook: true } } });
   });
   await page.goto('/');
-  await expect(page.getByText('Scope assistant · AI calls paused')).toBeVisible();
+  await expect(page.getByText('Manual draft ready · AI calls paused')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Compare with agreement' })).toBeDisabled();
-  await expect(page.getByText('AI calls are paused until provider allowance is confirmed.')).toBeVisible();
+  await page.getByLabel('PROPOSED DELIVERABLES FOR MANUAL DRAFT (ONE PER LINE)', { exact: true }).fill('Appointment booking calendar');
+  await expect(page.getByRole('button', { name: 'Create manual draft (no AI)' })).toBeEnabled();
+  await expect(page.getByText('AI calls are paused. Manual drafts work without AI.')).toBeVisible();
   await expect(page.getByText('your configured AI provider', { exact: false })).toBeVisible();
   await expect(page.getByText('Text is not automatically anonymized.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Agent rules', exact: true }).click();

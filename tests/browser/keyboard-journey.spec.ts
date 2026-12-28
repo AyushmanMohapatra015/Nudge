@@ -51,10 +51,14 @@ test('keyboard alone completes approved scope, reviewed quote, client consent an
   await expect(client.getByText(/Scope accepted/)).toBeVisible();
   await expect(client.getByRole('heading', { level: 1 })).toBeFocused();
   await type(page, page.getByLabel('CLIENT REQUEST', { exact: true }), 'Please add appointment booking to the website.');
-  await activate(page, page.getByRole('button', { name: 'Compare with agreement' }));
-  await expect(page.getByText('Outside agreed scope')).toBeVisible();
+  await type(page, page.getByLabel('PROPOSED DELIVERABLES FOR MANUAL DRAFT (ONE PER LINE)', { exact: true }), 'Appointment booking system');
+  await activate(page, page.getByRole('button', { name: 'Create manual draft (no AI)' }));
+  await expect(page.getByText('Pending manual review', { exact: true })).toBeVisible();
   await activate(page, page.getByRole('button', { name: 'Approvals', exact: true }));
   await type(page, page.getByRole('textbox', { name: 'Deliverables to propose', exact: true }), 'Appointment booking system');
+  await tabTo(page, page.getByRole('combobox', { name: 'Reviewed classification', exact: true }));
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
   await type(page, page.getByLabel('Decision rationale', { exact: true }), 'Clause S3 excludes booking systems. Quote only appointment booking as additional work.');
   await type(page, page.getByLabel('Supporting clause IDs', { exact: true }), 'S3');
   await activate(page, page.getByRole('button', { name: 'Record scope decision', exact: true }));
@@ -81,42 +85,28 @@ test('keyboard alone completes approved scope, reviewed quote, client consent an
   expect(state.connections).toEqual({ paypal: false, ai: false, webhook: false });
   expect(state.proposals).toHaveLength(1);
   expect(state.proposals[0].status).toBe('accepted');
+  expect(state.proposals[0].origin).toBe('manual');
+  expect(state.proposals[0].analysis).toBeUndefined();
   expect(state.invoices).toHaveLength(1);
   expect(state.invoices[0]).toMatchObject({ status: 'PAID', amountCents: 30000, outstandingCents: 0 });
   await client.close();
 });
 
-test('keyboard reaches snapshot tables and moves and resizes Studio widget without financial writes', async ({ page, request }) => {
+test('keyboard reaches native analytics panels and snapshot tables without financial writes', async ({ page, request }) => {
   expect((await request.post('/api/workspace', { data: { type: 'reset' } })).status()).toBe(200);
   expect((await request.post('/api/workspace', { data: { type: 'seedOverdue' } })).status()).toBe(200);
   const before = await (await request.get('/api/workspace')).json();
   const writes: string[] = [];
   page.on('request', request => { if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/')) writes.push(new URL(request.url()).pathname); });
   await page.goto('/analytics');
-  await activate(page, page.getByRole('button', { name: 'Load interactive reports', exact: true }));
-  await expect(page.getByRole('region', { name: 'Changes awaiting client acceptance', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('region', { name: 'Invoice checks', exact: true })).toBeVisible();
+  await expect(page.locator('.studio-pending-changes')).toBeVisible();
   await activate(page, page.getByRole('link', { name: 'Skip to reports', exact: true }));
   await expect(page.getByRole('heading', { name: 'Invoice and change reports', exact: true })).toBeFocused();
-  await tabTo(page, page.getByText('Read complete snapshot as tables', { exact: true }));
-  await page.keyboard.press('Space');
+  await tabTo(page, page.locator('.studio-invoice-checks').getByRole('link', { name: 'Open workspace to review Payments', exact: true }));
+  await tabTo(page, page.locator('.studio-pending-changes').getByRole('link', { name: 'Open workspace to review changes', exact: true }));
   await expect(page.getByRole('table', { name: 'Invoice records · USD' })).toContainText('$800.00');
   await tabTo(page, page.getByRole('region', { name: 'Invoice snapshot table', exact: true }));
-  await activate(page, page.getByRole('button', { name: 'Edit report layout', exact: true }));
-  const widget = page.locator('.ag-studio-layout-widget').filter({ has: page.locator('.studio-pending-changes') });
-  const widgetFocus = widget.locator('.ag-studio-layout-widget-focus-container');
-  // Studio uses a zero-size focus sentinel; the visible widget is its focus surface.
-  await tabTo(page, widgetFocus, widget);
-  const initial = await widget.boundingBox(); expect(initial).not.toBeNull();
-  // Shrink first: the initial full-width, tightly packed layout has no free
-  // space for movement or growth. Studio rejects overlapping layouts.
-  await page.keyboard.press('Alt+ArrowLeft');
-  await expect.poll(async () => (await widget.boundingBox())!.width).toBeLessThan(initial!.width);
-  await page.keyboard.press('Shift+ArrowRight');
-  await expect.poll(async () => (await widget.boundingBox())!.x).toBeGreaterThan(initial!.x);
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  await expect(widgetFocus).toBeFocused();
-  await activate(page, page.getByRole('button', { name: 'Finish editing layout', exact: true }));
   await activate(page, page.getByRole('button', { name: 'Refresh local snapshot', exact: true }));
   await expect(page.locator('.analytics-announcement')).toContainText('Local snapshot loaded. Version');
   await activate(page, page.getByRole('link', { name: 'Back to workspace', exact: true }));
