@@ -1,8 +1,9 @@
 'use client';
 import { BrowserRead } from '@/lib/browser-read';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowRight, ArrowDownLeft, Check, ChevronRight, CircleHelp, Clock3, FileText, History, LayoutDashboard, Loader2, LockKeyhole, Plus, Send, Settings2, ShieldCheck, Sparkles, Wallet, X, CheckCheck, PanelLeftClose, Link2, ExternalLink, AlertCircle, CircleDot } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, ArrowDownLeft, Check, ChevronRight, CircleHelp, Clock3, FileText, History, LayoutDashboard, Loader2, LockKeyhole, Plus, Send, Settings2, ShieldCheck, Sparkles, Wallet, CheckCheck, PanelLeftClose, Link2, ExternalLink, AlertCircle, CircleDot } from 'lucide-react';
 import { isManualProposal, money, reminderGate, type Agreement, type Analysis, type Proposal, type Workspace, type Invoice } from '@/lib/domain';
+import ApiErrorBanner, { parseApiErrorResponse, type ApiErrorState } from './api-error-banner';
 import BriefReview from './brief-review';
 import ClientLinkSettings from './client-link-settings';
 import ProcessingRecovery from './processing-recovery';
@@ -24,8 +25,8 @@ export default function WorkspaceApp() {
   const mutationPending = useRef(false);
   const [data, setData] = useState<Data>(); const [view, setView] = useState<View>('Overview');
   useEffect(() => { if (previousView.current !== view) { heading.current?.focus(); previousView.current = view; } }, [view]);
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
-  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false); const [error, setError] = useState<ApiErrorState | null>(null); const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState<ApiErrorState | null>(null);
   const [login, setLogin] = useState(false); const [token, setToken] = useState(''); const [editing, setEditing] = useState(false);
   useEffect(() => {
     if (busy || !actionControl.current) return;
@@ -39,12 +40,14 @@ export default function WorkspaceApp() {
     return reads.current.run(async signal => {
       const r = await fetch('/api/workspace', { cache: 'no-store', signal });
       if (r.status === 401) return { login: true as const };
-      const d = await r.json(); if (!r.ok) throw new Error(d.error);
+      if (!r.ok) return { login: false as const, error: await parseApiErrorResponse(r, 'Unable to load the workspace.') };
+      const d = await r.json();
       return { login: false as const, data: d as Data };
     }, result => {
-      setLoadError(''); setLogin(result.login);
+      if ('error' in result && result.error) { setLoadError(result.error); return; }
+      setLoadError(null); setLogin(result.login);
       if (result.login) setData(undefined); else setData(result.data);
-    }, e => setLoadError(e instanceof Error ? e.message : 'Unable to load the workspace.'));
+    }, e => setLoadError({ message: e instanceof Error ? e.message : 'Unable to load the workspace.' }));
   }, []);
   useEffect(() => {
     refresh();
@@ -57,16 +60,16 @@ export default function WorkspaceApp() {
   }, [refresh]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 4500); return () => clearTimeout(t); }, [notice]);
   async function act(action: Action, onSuccess?: () => void) {
-    if (mutationPending.current || busy || loadError) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError('');
-    try { const r = await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) }); if (r.status === 401) { setData(undefined); setLogin(true); setError('Your session has expired. Sign in again before continuing.'); return; } const d = await r.json(); if (!r.ok) throw new Error(d.error); setData(d); setNotice('Workspace updated'); onSuccess?.(); }
-    catch (e) { setError(e instanceof TypeError || e instanceof SyntaxError ? 'Unable to confirm the result. Check the latest workspace status before repeating this action.' : e instanceof Error ? e.message : 'Unable to confirm the result. Check workspace status before repeating this action.'); }
+    if (mutationPending.current || busy || loadError) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError(null);
+    try { const r = await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) }); if (r.status === 401) { setData(undefined); setLogin(true); setError({ errorCode: 'AUTH_REQUIRED', status: 401, message: 'Your session has expired. Sign in again before continuing.' }); return; } if (!r.ok) { setError(await parseApiErrorResponse(r, 'Unable to confirm the result. Check workspace status before repeating this action.')); return; } const d = await r.json(); setData(d); setNotice('Workspace updated'); onSuccess?.(); }
+    catch (e) { setError({ message: e instanceof TypeError || e instanceof SyntaxError ? 'Unable to confirm the result. Check the latest workspace status before repeating this action.' : e instanceof Error ? e.message : 'Unable to confirm the result. Check workspace status before repeating this action.' }); }
     finally { mutationPending.current = false; setBusy(false); }
   }
   function retryRead() { actionControl.current = document.activeElement; void refresh(); }
-  async function signIn(e: React.FormEvent) { e.preventDefault(); if (mutationPending.current || busy) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError(''); try { const r = await fetch('/api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error); setToken(''); mutationPending.current = false; await refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.'); } finally { mutationPending.current = false; setBusy(false); } }
-  async function signOut() { if (mutationPending.current || busy) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError(''); try { const r = await fetch('/api/session', { method: 'DELETE' }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.error === 'string' ? d.error : 'Unable to sign out.'); setData(undefined); setToken(''); setLoadError(''); setLogin(true); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign out.'); } finally { mutationPending.current = false; setBusy(false); } }
-  if (login) return <div className="login-wrap"><form className="login-card" aria-busy={busy} onSubmit={signIn}><div className="wordmark"><span className="brand-icon">n</span>nudge<span className="brand-dot">.</span></div><h1>Your workspace, protected.</h1><p>Enter the administrator token configured on this server to access the PayPal sandbox workspace.</p><label>Workspace token<input disabled={busy} type="password" autoComplete="current-password" value={token} onChange={e => setToken(e.target.value)} required /></label>{error && <p role="alert" className="error-text">{error}</p>}{loadError && <><p role="alert" className="error-text">{loadError}</p><button type="button" className="btn" disabled={busy} onClick={retryRead}>Retry connection</button></>}{busy && <p role="status">Checking workspace access.</p>}<button className="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Open workspace'}<ArrowRight size={16} /></button></form></div>;
-  if (!data) return <main className="loading"><Loader2 className="spin" aria-hidden="true" /><p role={loadError ? 'alert' : 'status'}>{loadError || 'Getting your workspace ready…'}</p>{loadError && <button onClick={retryRead} className="btn">Try again</button>}</main>;
+  async function signIn(e: React.FormEvent) { e.preventDefault(); if (mutationPending.current || busy) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError(null); try { const r = await fetch('/api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }); if (!r.ok) { setError(await parseApiErrorResponse(r, 'Unable to sign in.')); return; } setToken(''); mutationPending.current = false; await refresh(); } catch (e) { setError({ message: e instanceof Error ? e.message : 'Unable to sign in.' }); } finally { mutationPending.current = false; setBusy(false); } }
+  async function signOut() { if (mutationPending.current || busy) return; mutationPending.current = true; reads.current.cancel(); actionControl.current = document.activeElement; setBusy(true); setError(null); try { const r = await fetch('/api/session', { method: 'DELETE' }); if (!r.ok) { setError(await parseApiErrorResponse(r, 'Unable to sign out.')); return; } setData(undefined); setToken(''); setLoadError(null); setLogin(true); } catch (e) { setError({ message: e instanceof Error ? e.message : 'Unable to sign out.' }); } finally { mutationPending.current = false; setBusy(false); } }
+  if (login) return <div className="login-wrap"><form className="login-card" aria-busy={busy} onSubmit={signIn}><div className="wordmark"><span className="brand-icon">n</span>nudge<span className="brand-dot">.</span></div><h1>Your workspace, protected.</h1><p>Enter the administrator token configured on this server to access the PayPal sandbox workspace.</p><label>Workspace token<input disabled={busy} type="password" autoComplete="current-password" value={token} onChange={e => setToken(e.target.value)} required /></label>{error && <p role="alert" className="error-text">{error.message}</p>}{loadError && <><p role="alert" className="error-text">{loadError.message}</p><button type="button" className="btn" disabled={busy} onClick={retryRead}>Retry connection</button></>}{busy && <p role="status">Checking workspace access.</p>}<button className="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Open workspace'}<ArrowRight size={16} /></button></form></div>;
+  if (!data) return <main className="loading"><Loader2 className="spin" aria-hidden="true" />{loadError ? <ApiErrorBanner error={loadError} onRefresh={retryRead} /> : <p role="status">Getting your workspace ready…</p>}</main>;
   const pending = data.proposals.filter(p => p.status === 'draft').length + (data.reminderDraft ? 1 : 0);
   const outstanding = data.invoices.reduce((n, i) => n + (['UNPAID', 'PARTIALLY_PAID'].includes(i.status) ? i.outstandingCents : 0), 0);
   const paid = data.invoices.reduce((n, i) => n + (['PAID', 'PARTIALLY_PAID'].includes(i.status) ? i.amountCents - i.outstandingCents : 0), 0);
@@ -81,6 +84,7 @@ export default function WorkspaceApp() {
       <p className="nav-label">WORKSPACE</p>
       <a className="nav-item" href="/analytics" aria-label="Analytics"><LayoutDashboard size={18} /><span>Analytics</span></a>
       <a className="nav-item" href="/delivery" aria-label="Delivery"><Clock3 size={18} /><span>Delivery</span></a>
+      <a className="nav-item" href="/demo" aria-label="Live split demo"><ExternalLink size={18} /><span>Live demo</span></a>
       <nav aria-label="Workspace navigation">{(Object.keys(iconMap) as View[]).map(item => { const Icon = iconMap[item]; const label = item === 'Project' ? 'My project' : item === 'Rules' ? 'Agent rules' : item; return <button key={item} aria-label={label} aria-current={view === item ? 'page' : undefined} className={`nav-item ${view === item ? 'active' : ''}`} onClick={() => setView(item)}><Icon size={18} /><span>{label}</span>{item === 'Approvals' && pending > 0 && <span className="nav-count">{pending}</span>}</button>; })}</nav>
       <div className="sidebar-bottom"><div className="trust-card"><ShieldCheck size={20} /><strong>Approval required</strong><p>Review invoices and reminders before sending. Reminder rules are checked again when you send.</p><button onClick={() => setView('Rules')}>View your rules <ArrowUpRight size={14} /></button></div><div className="profile"><span className="profile-avatar">YO</span><div><strong>Your studio</strong><small>{data.mode === 'demo' ? 'Local simulation' : 'Sandbox workspace'}</small></div></div></div>
     </aside>
@@ -88,8 +92,8 @@ export default function WorkspaceApp() {
       <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13} /><strong>{view}</strong></div><div className="topbar-right"><span className={`mode-indicator ${data.mode}`}><span />{data.mode === 'demo' ? 'Simulation mode' : 'PayPal sandbox'}</span>{data.mode === 'sandbox' && <button type="button" className="btn" disabled={busy} onClick={signOut}>Sign out</button>}<button className="icon-btn" title="Read project setup instructions" aria-label="Read project setup instructions" onClick={() => { setView('Rules'); setNotice('Setup instructions are in README.md in the project folder.'); }}><CircleHelp size={19} /></button><span className="tiny-avatar">YO</span></div></header>
       <main id="workspace-content" tabIndex={-1}>
         <div className="mode-banner"><CircleDot size={14} /><span>{data.mode === 'demo' ? 'Explore the complete workflow with illustrative data. AI analysis and payments are simulated; no messages are sent.' : 'PayPal sandbox mode. PayPal uses test money; approved invoice and reminder actions call the sandbox API.'}</span></div>
-        {loadError && <div className="error-banner" role="alert"><AlertCircle size={18} /><span>{loadError} Showing the last loaded workspace; actions are paused until connection recovers.</span><button className="btn" onClick={retryRead}>Retry connection</button></div>}
-        {error && <div className="error-banner" role="alert"><AlertCircle size={18} /><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error"><X size={16} /></button></div>}
+        {loadError && <ApiErrorBanner error={{ ...loadError, detail: 'Showing the last loaded workspace; actions are paused until connection recovers.' }} onRefresh={retryRead} refreshLabel="Retry connection" />}
+        {error && <ApiErrorBanner error={error} onRefresh={error.errorCode === 'VERSION_CONFLICT' ? retryRead : undefined} onDismiss={() => setError(null)} />}
         {busy && <div className="mode-banner" role="status">Saving your action. Please wait; do not repeat it until the result is known.</div>}
         {data.processing && <div className="mode-banner" role="status"><Loader2 className="spin" size={14} />Processing {data.processing.operation}. Other actions are temporarily locked.</div>}
         {data.processing && <ProcessingRecovery key={data.processing.key} processing={data.processing} recovery={data.processingRecovery} busy={busy || !!loadError} act={act} />}

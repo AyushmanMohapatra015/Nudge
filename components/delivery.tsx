@@ -6,11 +6,15 @@ import { readDeliveryResponse, verifyDeliveryOutcome } from '@/lib/delivery-resp
 import { draftDelivery, type DeliveryDraft } from '@/lib/delivery-draft';
 import type { DeliveryCommand } from '@/lib/delivery-plan-actions';
 import DeliveryEditor from './delivery-editor';
+import ApiErrorBanner, { parseApiErrorResponse, type ApiErrorState } from './api-error-banner';
 import { money } from '@/lib/domain';
+class DeliveryRequestError extends Error {
+  constructor(public readonly apiError: ApiErrorState) { super(apiError.message); }
+}
 export default function Delivery() {
   const [reader] = useState(() => new BrowserRead());
   const [view, setView] = useState<DeliveryView>();
-  const [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [busy, setBusy] = useState(true), [error, setError] = useState<ApiErrorState | null>(null);
   const [selected, setSelected] = useState<DeliverySelection>('current');
   const [draft, setDraft] = useState<DeliveryDraft | null>(null), [saving, setSaving] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false), [confirmation, setConfirmation] = useState<'apply' | 'discard' | null>(null);
@@ -21,18 +25,21 @@ export default function Delivery() {
   const refresh = useCallback(() => {
     if (mutation.current || reading.current) return Promise.resolve();
     reading.current = true;
-    setBusy(true); setError(''); setView(undefined);
+    setBusy(true); setError(null); setView(undefined);
     setConfirmation(null); setNotice('');
     return reader.run(async signal => {
       const response = await fetch('/api/delivery-plan', { credentials: 'same-origin', cache: 'no-store', signal, redirect: 'error' });
-      if (!response.ok) throw Error(response.status === 401 ? 'Your owner session ended. Return to the workspace to sign in.' :
-        response.status === 404 ? 'Open your workspace first, then return to Delivery.' : 'Delivery is unavailable. Try again shortly.');
+      if (!response.ok) {
+        const fallback = response.status === 401 ? 'Your owner session ended. Return to the workspace to sign in.' :
+          response.status === 404 ? 'Open your workspace first, then return to Delivery.' : 'Delivery is unavailable. Try again shortly.';
+        throw new DeliveryRequestError(await parseApiErrorResponse(response, fallback));
+      }
       return readDeliveryResponse(response);
     }, snapshot => { reading.current = false; setNeedsRefresh(false); setView(snapshot); setSelected(snapshot.status === 'ready' && !snapshot.plan.current && snapshot.plan.preview ? 'preview' : 'current'); setBusy(false); }, cause => {
       reading.current = false;
+      if (cause instanceof DeliveryRequestError) { setError(cause.apiError); setView(undefined); setBusy(false); return; }
       const message = cause instanceof Error ? cause.message : '';
-      setError(['Your owner session ended. Return to the workspace to sign in.', 'Open your workspace first, then return to Delivery.', 'Delivery is unavailable. Try again shortly.', 'Connection timed out. Try again.'].includes(message)
-        ? message : 'Delivery could not be loaded safely. Try again or review the workspace.'); setView(undefined); setBusy(false);
+      setError({ message: message === 'Connection timed out. Try again.' ? message : 'Delivery could not be loaded safely. Try again or review the workspace.' }); setView(undefined); setBusy(false);
     });
   }, [reader]);
   useEffect(() => { void refresh(); return () => { reader.cancel(); reading.current = false; mutation.current?.abort(); mutation.current = null; }; }, [reader, refresh]);
@@ -46,14 +53,18 @@ export default function Delivery() {
     if (!view || busy || reading.current || mutation.current || needsRefresh) return;
     if (payload.expectedWorkspaceVersion !== view.version) return;
     const controller = new AbortController(); mutation.current = controller;
-    actionControl.current = document.activeElement; setSaving(true); setError(''); setNotice(''); setConfirmation(null);
+    actionControl.current = document.activeElement; setSaving(true); setError(null); setNotice(''); setConfirmation(null);
     const timer = setTimeout(() => controller.abort(), 18000);
     try {
       const body = JSON.stringify(payload);
-      if (new TextEncoder().encode(body).length > 32 * 1024) throw Error('Draft too large.');
+      if (new TextEncoder().encode(body).length > 32 * 1024) throw new DeliveryRequestError({ errorCode: 'PAYLOAD_TOO_LARGE', status: 413, message: 'Draft too large.' });
       const response = await fetch('/api/delivery-plan', { method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         headers: { 'content-type': 'application/json' }, signal: controller.signal, body });
-      if (!response.ok) throw Error(response.status === 409 ? 'Stored records changed or an action is running.' : response.status === 401 ? 'Your owner session ended.' : 'The delivery command was not confirmed.');
+      if (!response.ok) {
+        const parsed = await parseApiErrorResponse(response, response.status === 401 ? 'Your owner session ended.' : 'The delivery command was not confirmed.');
+        const conflictPrefix = response.status === 409 ? 'Stored records changed or an action is running. ' : '';
+        throw new DeliveryRequestError({ ...parsed, detail: conflictPrefix + 'Refresh the saved records before another action. Your local entries are preserved; do not repeat an unconfirmed request.' });
+      }
       const next = verifyDeliveryOutcome(view, payload, await readDeliveryResponse(response));
       if (mutation.current !== controller) return;
       setView(next); setDraft(null); setSelected(payload.type === 'stage' ? 'preview' : 'current');
@@ -61,8 +72,11 @@ export default function Delivery() {
     } catch (cause) {
       if (mutation.current !== controller) return;
       setNeedsRefresh(true);
-      const known = cause instanceof Error && ['Draft too large.', 'Stored records changed or an action is running.', 'Your owner session ended.'].includes(cause.message) ? cause.message + ' ' : '';
-      setError(known + 'Refresh the saved records before another action. Your local entries are preserved; do not repeat an unconfirmed request.');
+      if (cause instanceof DeliveryRequestError) {
+        setError({ ...cause.apiError, detail: cause.apiError.detail || 'Refresh the saved records before another action. Your local entries are preserved; do not repeat an unconfirmed request.' });
+      } else {
+        setError({ message: 'The delivery command was not confirmed.', detail: 'Refresh the saved records before another action. Your local entries are preserved; do not repeat an unconfirmed request.' });
+      }
     } finally { clearTimeout(timer); if (mutation.current === controller) { mutation.current = null; setSaving(false); } }
   };
   const selection = view ? deliverySelection(view, selected) : null;
@@ -75,7 +89,7 @@ export default function Delivery() {
       <button className="btn" ref={refreshButton} aria-disabled={busy || saving} onClick={() => { if (!busy && !saving) void refresh(); }}>{busy ? 'Loading…' : 'Refresh delivery snapshot'}</button>
     </header>
     <p className="delivery-announcement" role="status" aria-live="polite">{busy ? 'Loading stored delivery records.' : view ? 'Local delivery snapshot loaded.' : ''}</p>
-    {error && <div className="error-banner" role="alert"><span>{error}</span><button className="btn" aria-disabled={busy} onClick={() => { if (!busy) void refresh(); refreshButton.current?.focus(); }}>Try again</button></div>}
+    {error && <ApiErrorBanner error={error} refreshDisabled={busy} recoveryHref="/" onRefresh={() => { if (!busy) void refresh(); refreshButton.current?.focus(); }} />}
     {saving && <p role="status" className="delivery-warning">Saving the local plan decision. Do not repeat it while the outcome is pending.</p>}
     {notice && <p ref={noticeHeading} role="status" tabIndex={-1} className="delivery-warning">{notice}</p>}
     {view && <>
@@ -88,7 +102,7 @@ export default function Delivery() {
         {view.status !== 'review-needed' && !view.planning.agreementAccepted && <p className="delivery-warning">The client must accept the agreement before delivery planning is available. Review the agreement in your workspace.</p>}
         {view.status !== 'review-needed' && view.planning.agreementAccepted && !draft && <button className="btn" disabled={busy || saving || needsRefresh} onClick={() => {
           try { setDraft(draftDelivery(view, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')); setConfirmation(null); setNotice(''); }
-          catch { setError('Planning is unavailable. Refresh and review the saved records.'); }
+          catch { setError({ message: 'Planning is unavailable. Refresh and review the saved records.' }); }
         }}>{view.status === 'unconfigured' ? 'Plan base scope' : 'Edit delivery preview'}</button>}
         {draft && view.status !== 'review-needed' && view.planning.agreementAccepted && <DeliveryEditor view={view} draft={draft} busy={busy || saving || needsRefresh} saving={saving}
           onChange={next => { setDraft(next); setConfirmation(null); }} onCancel={() => { setDraft(null); setNotice('Local edits cancelled. No saved records changed.'); actionControl.current = document.activeElement; }} onStage={payload => { void command(payload); }} />}
