@@ -20,6 +20,7 @@ export type RevisionStatus = {
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const controlOrSpacePattern = /[\u0000-\u001f\u007f\s]/;
 const relativeClientPortalPattern = /^\/client\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/;
+const encodedTraversalPattern = /(?:%2e%2e|%252e%252e|%5c|%255c)/i;
 
 /**
  * Strictly validates a client portal URL.
@@ -36,7 +37,12 @@ export function validateClientPortalUrl(rawUrl: string): string {
   }
 
   if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//') || trimmed.includes('..') || trimmed.includes('\\')) {
+    if (
+      trimmed.startsWith('//') ||
+      trimmed.includes('..') ||
+      trimmed.includes('\\') ||
+      encodedTraversalPattern.test(trimmed)
+    ) {
       throw new Error('Client portal URL must be a safe relative /client/... path.');
     }
     if (!relativeClientPortalPattern.test(trimmed)) {

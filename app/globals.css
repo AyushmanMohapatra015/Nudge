@@ -22,6 +22,69 @@ input::placeholder,textarea::placeholder{color:#596650;opacity:1}
 .page-heading h1:focus{outline:3px solid #304e38;outline-offset:4px}
 @media(max-width:650px){.stats-grid{grid-template-columns:1fr}.client-top,.invoice-main,.invoice-info,.scope-heading,.proposal-summary{flex-wrap:wrap}.client-shell{width:100%}.toast{left:50%;max-width:calc(100vw - 32px)}.topbar-right .tiny-avatar{display:none}.card-header{flex-wrap:wrap}}
 .btn.dark:hover:not(:disabled){background:#203628}
+/* T-MAJOR-05A Flagship Design Tokens & Semantic Status Tones */
+:root {
+  --bg: #f6f7f2;
+  --panel: #ffffff;
+  --panel-subtle: #fcfdf9;
+  --paper: #ffffff;
+  --surface-sidebar: #fcfdf9;
+  --surface-topbar: #fcfdfb;
+  --surface-subtle: #f2f5eb;
+  --ink: #263d33;
+  --ink-secondary: #384e43;
+  --muted: #4d6047;
+  --line: #e4e8de;
+  --line-strong: #cfd6c6;
+  --green: #2b6448;
+  --green-hover: #215038;
+  --lime: #e9efce;
+  --amber: #996426;
+  --danger: #8f2d22;
+  --tone-green-bg: #eaf2e6;
+  --tone-green-fg: #244d38;
+  --tone-green-border: #cde0c9;
+  --tone-amber-bg: #faf0df;
+  --tone-amber-fg: #6b4512;
+  --tone-amber-border: #ead2a8;
+  --tone-danger-bg: #fdeeed;
+  --tone-danger-fg: #7f2319;
+  --tone-danger-border: #f2c6c2;
+  --tone-neutral-bg: #f0f2eb;
+  --tone-neutral-fg: #3f5446;
+  --tone-neutral-border: #dde2d6;
+  --font-display: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-sm: 8px;
+  --radius: 13px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(38, 61, 51, 0.05);
+  --shadow-md: 0 8px 24px rgba(38, 61, 51, 0.08);
+  --shadow-overlay: 0 24px 64px rgba(24, 42, 34, 0.22);
+  --focus-ring: 3px solid #2b6448;
+  --shell-sidebar-w: 248px;
+  --shell-topbar-h: 68px;
+}
+.badge.green { background: var(--tone-green-bg); color: var(--tone-green-fg); border: 1px solid var(--tone-green-border); }
+.badge.amber { background: var(--tone-amber-bg); color: var(--tone-amber-fg); border: 1px solid var(--tone-amber-border); }
+.badge.danger { background: var(--tone-danger-bg); color: var(--tone-danger-fg); border: 1px solid var(--tone-danger-border); }
+.badge.neutral { background: var(--tone-neutral-bg); color: var(--tone-neutral-fg); border: 1px solid var(--tone-neutral-border); }
+
 /* Typed API error banner & Split-Screen Live Demo (T-MAJOR-05C) */
 .api-error-banner{align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .api-error-body{flex:1 1 220px;min-width:0}
