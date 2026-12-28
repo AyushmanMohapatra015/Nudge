@@ -17,7 +17,7 @@ import {
   ownerReadWindow,
   RequestGuardError,
 } from '@/lib/request-guards';
-import { classifyError } from '@/lib/safe-diagnostics';
+import { classifyError, logSafeDiagnostic } from '@/lib/safe-diagnostics';
 import { db, mode } from '@/lib/store';
 
 export const runtime = 'nodejs';
@@ -53,15 +53,6 @@ function existingWorkspace(): Workspace | null {
     | { body: string }
     | undefined;
   return row ? (JSON.parse(row.body) as Workspace) : null;
-}
-
-function logDossierDiagnostic(
-  route: 'receipt.dossier.get' | 'receipt.dossier.post',
-  error: unknown,
-): void {
-  console.error(
-    JSON.stringify({ event: 'nudge_api_error', route, category: classifyError(error) }),
-  );
 }
 
 export function GET(request: NextRequest) {
@@ -124,7 +115,7 @@ export function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    logDossierDiagnostic('receipt.dossier.get', error);
+    logSafeDiagnostic('receipt.dossier.get', classifyError(error));
     return NextResponse.json(
       { error: 'Acceptance dossier is unavailable. Review the workspace before trying again.' },
       { status: 503, headers: baseHeaders },
@@ -218,7 +209,7 @@ export async function POST(request: NextRequest) {
         { status: error.status, headers: baseHeaders },
       );
     }
-    logDossierDiagnostic('receipt.dossier.post', error);
+    logSafeDiagnostic('receipt.dossier.post', classifyError(error));
     return NextResponse.json(
       { error: 'Dossier operation is unavailable. Review the workspace before trying again.' },
       { status: 503, headers: baseHeaders },
