@@ -70,7 +70,7 @@ for (const forcedColors of [false, true]) {
     await expect(client.locator('.quote-explanation .reference')).toBeVisible();
     await client.screenshot({ path: test.info().outputPath('client-explanation.png'), fullPage: true });
     await client.getByRole('button', { name: 'Accept work & price', exact: true }).focus(); await client.keyboard.press('Enter');
-    await expect(client.getByText('Change accepted. Your designer can now prepare an invoice.', { exact: true })).toBeVisible();
+    await expect(client.getByText('Change accepted. No payment was taken by this acceptance.', { exact: true })).toBeVisible();
     await expect(client.getByRole('heading', { level: 1, name: state.agreement.title, exact: true })).toBeFocused();
     const accepted = await (await request.get('/api/workspace')).json();
     expect(accepted.proposals[0].status).toBe('accepted'); expect(accepted.proposals[0].amountCents).toBe(30000);
