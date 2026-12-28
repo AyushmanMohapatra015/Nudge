@@ -4,12 +4,11 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Copy, FileSearch, Mail, ShieldAlert } from 'lucide-react';
 import type { Agreement } from '@/lib/domain';
 import type { BriefCandidate } from '@/lib/brief';
-import {
-  BRIEF_HEURISTIC_DISCLAIMER,
-  BRIEF_HEURISTIC_MAX_CHARS,
-  extractBriefHeuristic,
-  type BriefHeuristicResult,
-} from '@/lib/brief-heuristics';
+import type { BriefHeuristicResult } from '@/lib/brief-heuristics';
+
+const BRIEF_HEURISTIC_MAX_CHARS: number = 10000;
+const BRIEF_HEURISTIC_DISCLAIMER: string =
+  'Deterministic heuristic extraction only. Human owner review and explicit confirmation of all fields, scope, and terms remain required.';
 import {
   POLITE_PUSHBACK_DISCLAIMER,
   composePolitePushback,
@@ -130,21 +129,39 @@ export function BriefHeuristicPanel({ disabled = false, onApply }: BriefHeuristi
   const [notes, setNotes] = useState<string>('');
   const [result, setResult] = useState<BriefHeuristicResult | null>(null);
   const [error, setError] = useState<string>('');
+  const [extracting, setExtracting] = useState<boolean>(false);
 
-  function handleExtract(): void {
+  async function handleExtract(): Promise<void> {
     const trimmed: string = notes.trim();
     if (!trimmed) {
       setError('Paste a client brief or email before extracting.');
       setResult(null);
       return;
     }
+    setExtracting(true);
     try {
-      const extracted: BriefHeuristicResult = extractBriefHeuristic(notes.slice(0, BRIEF_HEURISTIC_MAX_CHARS));
-      setResult(extracted);
+      const response = await fetch('/api/zero-ai-assist', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ notes: notes.slice(0, BRIEF_HEURISTIC_MAX_CHARS) }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message: string =
+          payload && typeof payload === 'object' && 'error' in payload && typeof (payload as { error?: unknown }).error === 'string'
+            ? (payload as { error: string }).error
+            : 'Could not extract heuristic fields from the brief.';
+        setResult(null);
+        setError(message);
+        return;
+      }
+      setResult(payload as BriefHeuristicResult);
       setError('');
     } catch (err) {
       setResult(null);
       setError(err instanceof Error ? err.message : 'Could not extract heuristic fields from the brief.');
+    } finally {
+      setExtracting(false);
     }
   }
 
@@ -195,11 +212,11 @@ export function BriefHeuristicPanel({ disabled = false, onApply }: BriefHeuristi
           <button
             type="button"
             className="btn"
-            disabled={disabled}
-            onClick={handleExtract}
+            disabled={disabled || extracting}
+            onClick={() => void handleExtract()}
             data-testid="brief-heuristic-extract-btn"
           >
-            Extract locally (no AI)
+            {extracting ? 'Extracting…' : 'Extract locally (no AI)'}
           </button>
           {result && (
             <button
