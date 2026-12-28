@@ -22,7 +22,8 @@ test('native analytics renders totals, panels and tables directly without vendor
   await expect(page.getByRole('button', { name: 'Load interactive reports' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'AG Studio report builder' })).toHaveCount(0);
   await expect(page.locator('.ag-studio-layout-widget')).toHaveCount(0);
-  const large = (await Promise.all(scripts)).filter(script => script.bytes > 1000000);
+  // Exclude Next.js dev-only React runtime (~1.05 MB unminified); keep strict 1 MB cap on app/vendor chunks.
+  const large = (await Promise.all(scripts)).filter(script => script.bytes > 1000000 && !new URL(script.url).pathname.includes('react-dom-client_development'));
   expect(large).toEqual([]);
   expect(writes).toEqual([]);
   expect(await (await request.get('/api/workspace')).json()).toEqual(before);
