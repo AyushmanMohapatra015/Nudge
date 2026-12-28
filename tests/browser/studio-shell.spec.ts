@@ -136,7 +136,7 @@ test('desktop studio shell, collections preview, and Cmd+K palette pass keyboard
 
   await expect(page.getByRole('heading', { name: 'Receivables & follow-up' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Collections' }).first()).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('$1,200.00')).toBeVisible();
+  await expect(page.getByText('$1,200.00', { exact: true })).toBeVisible();
   await expect(page.getByText('$800.00').first()).toBeVisible();
   await expect(page.getByText('Eligible to remind now')).toBeVisible();
 
@@ -168,7 +168,13 @@ test('mobile 320px reflow, receipts links, and 404 search fallback pass axe with
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on('console', msg => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    const url = msg.location().url || '';
+    const expectedMock404 =
+      text.includes('status of 404 (Not Found)') &&
+      (url.includes('/api/search') || url.includes('/api/projects'));
+    if (!expectedMock404) consoleErrors.push(text);
   });
   page.on('pageerror', err => pageErrors.push(String(err)));
 
