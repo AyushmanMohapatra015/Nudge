@@ -148,7 +148,7 @@ test.describe('T-MAJOR-05B: Provenance Drawer, CPM Timeline & Offline Receipt Ve
       await route.abort();
     });
 
-    await page.setContent(`
+    const smokeHtml = `
       <!doctype html>
       <html lang="en">
         <body>
@@ -216,7 +216,15 @@ test.describe('T-MAJOR-05B: Provenance Drawer, CPM Timeline & Offline Receipt Ve
           </script>
         </body>
       </html>
-    `);
+    `;
+    await page.route('**/__t_major_05b_verifier', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: smokeHtml,
+      });
+    });
+    await page.goto('/__t_major_05b_verifier');
 
     const validJson: string = await page.evaluate(() =>
       (window as unknown as { __makeReceipt: (t: boolean) => Promise<string> }).__makeReceipt(false),
