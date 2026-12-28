@@ -134,15 +134,16 @@ test('PA-3 Scenario 1: snapshot and recovery copy preserve all financial/AI unce
       assert.deepEqual(restoredSandbox.processing, sandboxWorkspace.processing);
 
       // Control checks on processingRecovery with restored lock state:
+      const inLeaseNow = Date.parse('2026-10-04T10:00:30.000Z');
       const exitedProbe = () => {
         const err = new Error('No such process') as NodeJS.ErrnoException;
         err.code = 'ESRCH';
         throw err;
       };
-      assert.equal(processingRecovery(restoredSandbox.processing, exitedProbe).status, 'exited');
-      assert.equal(processingRecovery({ ...restoredSandbox.processing, owner: { pid: process.pid, host: hostname() } }).status, 'running');
+      assert.equal(processingRecovery(restoredSandbox.processing, exitedProbe, inLeaseNow).status, 'exited');
+      assert.equal(processingRecovery({ ...restoredSandbox.processing, owner: { pid: process.pid, host: hostname() } }, undefined, inLeaseNow).status, 'running');
       assert.equal(
-        processingRecovery({ ...restoredSandbox.processing, owner: { pid: 999999, host: 'other-render-instance.internal' } }, exitedProbe).status,
+        processingRecovery({ ...restoredSandbox.processing, owner: { pid: 999999, host: 'other-render-instance.internal' } }, exitedProbe, inLeaseNow).status,
         'unknown'
       );
 

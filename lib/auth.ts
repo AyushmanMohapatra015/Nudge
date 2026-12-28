@@ -37,3 +37,13 @@ export function sameOrigin(request: NextRequest) {
   if (origin) { try { const parsed = new URL(origin); matches = ['http:', 'https:'].includes(parsed.protocol) && parsed.host === request.headers.get('host'); } catch { return false; } }
   return matches && (!fetchSite || ['same-origin', 'none'].includes(fetchSite));
 }
+// Only trust x-forwarded-proto for setting cookie Secure flags behind a reverse proxy; never for origin/CSRF checks.
+export function isSecureRequest(request: NextRequest): boolean {
+  const forwarded = request.headers.get('x-forwarded-proto');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim().toLowerCase();
+    if (first === 'https') return true;
+    if (first === 'http') return false;
+  }
+  return request.nextUrl.protocol === 'https:';
+}

@@ -8,7 +8,7 @@ import ClientLinkSettings from './client-link-settings';
 import ProcessingRecovery from './processing-recovery';
 import QuoteExplanation from './quote-explanation';
 
-type Data = Workspace & { aiEnabled: boolean; aiProviderLabel?: string; processingRecovery?: { status: 'running' | 'exited' | 'unknown'; reason: string }; connections: { paypal: boolean; ai: boolean; webhook: boolean } };
+type Data = Workspace & { aiEnabled: boolean; aiProviderLabel?: string; processingRecovery?: { status: 'running' | 'exited' | 'expired' | 'unknown'; reason: string }; connections: { paypal: boolean; ai: boolean; webhook: boolean } };
 type Action = Record<string, unknown>;
 type View = 'Overview' | 'Project' | 'Approvals' | 'Payments' | 'Activity' | 'Rules';
 const iconMap = { Overview: LayoutDashboard, Project: FileText, Approvals: ShieldCheck, Payments: Wallet, Activity: History, Rules: Settings2 };

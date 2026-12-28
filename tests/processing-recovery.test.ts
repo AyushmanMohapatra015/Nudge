@@ -9,7 +9,7 @@ import { mutate, mutateOwned, read, cacheOperation, cachedOperation } from '../l
 import { POST } from '../app/api/workspace/route';
 
 test('process recovery requires positive exit evidence, never age or permission failure', () => {
-  const lock = { key: 'test', operation: 'analyze', startedAt: '2000-01-01', owner: processingOwner() };
+  const lock = { key: 'test', operation: 'analyze', startedAt: new Date().toISOString(), owner: processingOwner() };
   assert.equal(processingRecovery(lock).status, 'running');
   assert.equal(processingRecovery({ ...lock, owner: undefined }).status, 'unknown');
   assert.equal(processingRecovery({ ...lock, owner: { ...lock.owner, host: 'different-host' } }).status, 'unknown');
@@ -24,7 +24,7 @@ test('confirmed dead-process recovery preserves uncertain attempts and rejects s
   const invoke = (body: unknown) => POST(new NextRequest('http://localhost:3000/api/workspace', { method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body: JSON.stringify(body) }));
   try {
     const action = { type: 'recoverProcessing', key: 'interrupted', confirmed: true, note: 'Reviewed the interruption; will verify remote state before any new send.' };
-    mutate(s => { s.processing = { key: 'interrupted', operation: 'sendInvoice', startedAt: '2000-01-01', owner: processingOwner() }; });
+    mutate(s => { s.processing = { key: 'interrupted', operation: 'sendInvoice', startedAt: new Date().toISOString(), owner: processingOwner() }; });
     assert.equal((await invoke(action)).status, 400);
     mutate(s => { delete s.processing!.owner; });
     assert.equal((await invoke(action)).status, 400);

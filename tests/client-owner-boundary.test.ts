@@ -48,7 +48,7 @@ test('client bearer credentials cannot become owner credentials or replace clien
       const denied = await ownerGet(request('/api/workspace', undefined, headers));
       assert.equal(denied.status, 401);
       assert.equal(denied.headers.get('cache-control'), 'no-store');
-      assert.deepEqual(await denied.json(), { error: 'Sign in to the sandbox workspace.' });
+      assert.deepEqual(await denied.json(), { error: 'Sign in to the sandbox workspace.', errorCode: 'AUTH_REQUIRED' });
       assert.equal((await ownerPost(request('/api/workspace', replace, headers))).status, 401);
       assert.deepEqual(read(), baseline);
     }
