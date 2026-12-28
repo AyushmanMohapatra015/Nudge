@@ -310,7 +310,7 @@ export default function CpmTimeline({
               style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--line, #e6e9e2)', borderRadius: '9px', background: '#ffffff' }}
             >
               <svg
-                role="img"
+                role="group"
                 aria-label={`${title}: ${rows.length} scheduled tasks`}
                 data-testid="cpm-svg-chart"
                 width={svgWidth}
@@ -457,13 +457,10 @@ export default function CpmTimeline({
             </div>
           )}
 
+          {viewMode === 'table' && (
           <div
             data-testid="cpm-table-container"
-            style={
-              viewMode === 'table'
-                ? { width: '100%', overflowX: 'auto' }
-                : { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }
-            }
+            style={{ width: '100%', overflowX: 'auto' }}
           >
             <table data-testid="cpm-data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead>
@@ -490,6 +487,7 @@ export default function CpmTimeline({
               </tbody>
             </table>
           </div>
+          )}
         </>
       )}
     </section>

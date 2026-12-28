@@ -667,7 +667,7 @@ export default function ReceiptVerifier({
           aria-label="Upload receipt JSON file"
           data-testid="receipt-file-input"
           onChange={handleFileChange}
-          style={{ maxWidth: '280px', margin: '0 auto', padding: '6px' }}
+          style={{ width: '100%', maxWidth: '280px', margin: '0 auto', padding: '6px', boxSizing: 'border-box' }}
         />
       </div>
 

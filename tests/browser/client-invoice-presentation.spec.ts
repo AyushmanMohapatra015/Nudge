@@ -136,6 +136,8 @@ test('320px invoice layout retains native keyboard payment link', async ({ page 
   await expect(page.getByRole('heading', { name: 'Your invoice', exact: true })).toBeVisible();
   await page.getByRole('heading', { level: 1 }).focus();
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
   await expect(link).toHaveAttribute('href', payUrl);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

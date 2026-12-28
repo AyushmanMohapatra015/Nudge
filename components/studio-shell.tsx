@@ -12,6 +12,7 @@ import {
   Menu,
   Search,
   ShieldCheck,
+  Sparkles,
   Wallet,
   X,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ const STUDIO_NAV_ITEMS: readonly StudioNavItem[] = [
   { href: '/analytics', label: 'Analytics', shortLabel: 'Analytics', icon: BarChart3 },
   { href: '/collections', label: 'Collections', shortLabel: 'Collect', icon: Wallet },
   { href: '/receipts', label: 'Receipts', shortLabel: 'Receipts', icon: FileCheck2 },
+  { href: '/demo', label: 'Live Demo', shortLabel: 'Demo', icon: Sparkles },
 ];
 
 type ProjectStub = {
@@ -290,7 +292,7 @@ export default function StudioShell({ children, initialMode }: StudioShellProps)
         </main>
       </div>
 
-      <nav className="studio-bottom-nav" aria-label="Mobile studio navigation">
+      <nav className="studio-bottom-nav" aria-label="Mobile studio navigation" style={{ gridTemplateColumns: `repeat(${STUDIO_NAV_ITEMS.length}, minmax(0, 1fr))` }}>
         {STUDIO_NAV_ITEMS.map(item => {
           const Icon = item.icon;
           const isCurrent: boolean =

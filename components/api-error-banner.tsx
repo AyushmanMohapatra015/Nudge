@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import type { SafeErrorCode } from '@/lib/api-errors';
 
@@ -162,6 +163,21 @@ export default function ApiErrorBanner({
   className = '',
 }: ApiErrorBannerProps) {
   const state: ApiErrorState = typeof error === 'string' ? { message: error } : error;
+  const initialRetryAfter: number =
+    typeof state.retryAfter === 'number' && Number.isFinite(state.retryAfter) && state.retryAfter > 0
+      ? Math.ceil(state.retryAfter)
+      : 0;
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(initialRetryAfter);
+
+  useEffect(() => {
+    setRemainingSeconds(initialRetryAfter);
+    if (initialRetryAfter <= 0) return;
+    const timer = setInterval(() => {
+      setRemainingSeconds(prev => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [initialRetryAfter]);
+
   const effectiveRefreshLabel: string =
     refreshLabel || (state.errorCode === 'VERSION_CONFLICT' ? 'Refresh now' : 'Try again');
 
@@ -175,6 +191,11 @@ export default function ApiErrorBanner({
       <div className="api-error-body">
         <p className="api-error-message">{state.message}</p>
         {state.detail && <p className="api-error-detail">{state.detail}</p>}
+        {remainingSeconds > 0 && (
+          <p className="api-error-detail" data-testid="api-error-countdown" aria-live="polite">
+            Retry available in {remainingSeconds}s
+          </p>
+        )}
       </div>
       <div className="api-error-actions">
         {state.errorCode === 'LEASE_ACTIVE' && recoveryHref && (

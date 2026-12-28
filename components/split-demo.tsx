@@ -152,6 +152,28 @@ export default function SplitDemo() {
   }, [fetchClient]);
 
   useEffect(() => {
+    const handlePaneShortcut = (event: KeyboardEvent): void => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === '1') {
+        event.preventDefault();
+        setActivePane('owner');
+      } else if (event.key === '2') {
+        event.preventDefault();
+        setActivePane('client');
+      }
+    };
+    window.addEventListener('keydown', handlePaneShortcut);
+    return () => window.removeEventListener('keydown', handlePaneShortcut);
+  }, []);
+
+  useEffect(() => {
     void refreshAll();
 
     let pollTimer: ReturnType<typeof setInterval> | null = null;

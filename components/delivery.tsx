@@ -6,6 +6,7 @@ import { readDeliveryResponse, verifyDeliveryOutcome } from '@/lib/delivery-resp
 import { draftDelivery, type DeliveryDraft } from '@/lib/delivery-draft';
 import type { DeliveryCommand } from '@/lib/delivery-plan-actions';
 import DeliveryEditor from './delivery-editor';
+import CpmTimeline from './cpm-timeline';
 import ApiErrorBanner, { parseApiErrorResponse, type ApiErrorState } from './api-error-banner';
 import { money } from '@/lib/domain';
 class DeliveryRequestError extends Error {
@@ -129,6 +130,7 @@ export default function Delivery() {
             <p className="delivery-note">Calendar: {selection.calendar.timezone} · Monday–Friday, full working days. Finish boundaries are exclusive. Dates are calendar days, not payment due dates.</p>
             <p className="delivery-note">Excluded holidays: {selection.calendar.holidays.length ? selection.calendar.holidays.join(', ') : 'None recorded'}.</p>
             {view.plan.preview && selected === 'preview' && <p className="delivery-warning">{view.plan.preview.diff.finishDeltaCalendarDays === null ? 'Finish impact is not established.' : `Finish-boundary change: ${view.plan.preview.diff.finishDeltaCalendarDays > 0 ? '+' : ''}${view.plan.preview.diff.finishDeltaCalendarDays} calendar days.`} {view.plan.preview.warnings.length > 0 ? `${view.plan.preview.warnings.length} task(s) await client acceptance of extra work.` : ''} Work acceptance does not approve these dates.</p>}
+            <CpmTimeline snapshot={selection.snapshot} title="Delivery timeline & critical path" />
             <div id="delivery-date-table" className="delivery-table-scroll" tabIndex={0} role="region" aria-label="Delivery date table"><table className="delivery-table">
               <caption>{selected === 'preview' ? 'Proposed delivery dates, not applied' : selected === 'original' ? 'Original delivery dates' : 'Current delivery dates'}</caption>
               <thead><tr><th scope="col">Work and scope</th><th scope="col">Starts</th><th scope="col">Finish before (exclusive)</th><th scope="col">Owner estimate</th></tr></thead>
