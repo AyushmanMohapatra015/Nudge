@@ -1,6 +1,5 @@
 'use client';
-import dynamic from 'next/dynamic';
-import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRead } from '@/lib/browser-read';
 import { deliverySelection, type DeliverySelection, type DeliveryView } from '@/lib/delivery-view';
 import { readDeliveryResponse, verifyDeliveryOutcome } from '@/lib/delivery-response';
@@ -8,19 +7,11 @@ import { draftDelivery, type DeliveryDraft } from '@/lib/delivery-draft';
 import type { DeliveryCommand } from '@/lib/delivery-plan-actions';
 import DeliveryEditor from './delivery-editor';
 import { money } from '@/lib/domain';
-const DeliveryChart = dynamic(() => import('./delivery-chart'), { ssr: false,
-  loading: () => <p role="status">Loading the read-only timeline. The date table remains available.</p> });
-class ChartBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <p role="alert">The timeline could not load. Use the date table below; your saved plan has not changed. <a className="text-btn" href="/delivery">Reload page to retry timeline</a></p> : this.props.children; }
-}
-
 export default function Delivery() {
   const [reader] = useState(() => new BrowserRead());
   const [view, setView] = useState<DeliveryView>();
   const [busy, setBusy] = useState(true), [error, setError] = useState('');
-  const [selected, setSelected] = useState<DeliverySelection>('current'), [showChart, setShowChart] = useState(false);
+  const [selected, setSelected] = useState<DeliverySelection>('current');
   const [draft, setDraft] = useState<DeliveryDraft | null>(null), [saving, setSaving] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false), [confirmation, setConfirmation] = useState<'apply' | 'discard' | null>(null);
   const [notice, setNotice] = useState('');
@@ -30,7 +21,7 @@ export default function Delivery() {
   const refresh = useCallback(() => {
     if (mutation.current || reading.current) return Promise.resolve();
     reading.current = true;
-    setBusy(true); setError(''); setView(undefined); setShowChart(false);
+    setBusy(true); setError(''); setView(undefined);
     setConfirmation(null); setNotice('');
     return reader.run(async signal => {
       const response = await fetch('/api/delivery-plan', { credentials: 'same-origin', cache: 'no-store', signal, redirect: 'error' });
@@ -65,7 +56,7 @@ export default function Delivery() {
       if (!response.ok) throw Error(response.status === 409 ? 'Stored records changed or an action is running.' : response.status === 401 ? 'Your owner session ended.' : 'The delivery command was not confirmed.');
       const next = verifyDeliveryOutcome(view, payload, await readDeliveryResponse(response));
       if (mutation.current !== controller) return;
-      setView(next); setDraft(null); setShowChart(false); setSelected(payload.type === 'stage' ? 'preview' : 'current');
+      setView(next); setDraft(null); setSelected(payload.type === 'stage' ? 'preview' : 'current');
       setNotice(payload.type === 'stage' ? 'Preview saved. Applied dates are unchanged.' : payload.type === 'apply' ? 'Internal plan applied. No client or payment action occurred.' : 'Preview discarded. Applied dates are unchanged.');
     } catch (cause) {
       if (mutation.current !== controller) return;
@@ -105,7 +96,7 @@ export default function Delivery() {
           <div className="delivery-switch" role="group" aria-label="Plan version">
             {(['current', 'original', 'preview'] as const).map(key => <button key={key} className="btn" aria-pressed={selected === key}
               disabled={key === 'original' ? !view.plan.original : key === 'preview' ? !view.plan.preview : !view.plan.current}
-              onClick={() => { setSelected(key); setShowChart(false); setConfirmation(null); }}>{key === 'current' ? 'Current plan' : key === 'original' ? 'Original plan' : 'Proposed preview'}</button>)}
+              onClick={() => { setSelected(key); setConfirmation(null); }}>{key === 'current' ? 'Current plan' : key === 'original' ? 'Original plan' : 'Proposed preview'}</button>)}
           </div>
           <p className="delivery-note">Applied revision {view.plan.revision}. Original dates are preserved separately. A preview has not changed the applied plan.</p>
           {stale && <p className="delivery-warning" role="alert">This preview is stale. Other workspace records changed after it was staged. Refresh and review before planning further; this page cannot apply it.</p>}
@@ -124,10 +115,6 @@ export default function Delivery() {
             <p className="delivery-note">Calendar: {selection.calendar.timezone} · Monday–Friday, full working days. Finish boundaries are exclusive. Dates are calendar days, not payment due dates.</p>
             <p className="delivery-note">Excluded holidays: {selection.calendar.holidays.length ? selection.calendar.holidays.join(', ') : 'None recorded'}.</p>
             {view.plan.preview && selected === 'preview' && <p className="delivery-warning">{view.plan.preview.diff.finishDeltaCalendarDays === null ? 'Finish impact is not established.' : `Finish-boundary change: ${view.plan.preview.diff.finishDeltaCalendarDays > 0 ? '+' : ''}${view.plan.preview.diff.finishDeltaCalendarDays} calendar days.`} {view.plan.preview.warnings.length > 0 ? `${view.plan.preview.warnings.length} task(s) await client acceptance of extra work.` : ''} Work acceptance does not approve these dates.</p>}
-            {!stale && selection.snapshot.tasks.some(task => task.startDate) && <button className="btn" aria-expanded={showChart} onClick={() => setShowChart(value => !value)}>{showChart ? 'Hide Gantt timeline' : 'Show Gantt timeline'}</button>}
-            {showChart && !stale && <><p id="delivery-chart-help" className="delivery-note">The visual timeline has known accessibility limitations. All saved dates and dependencies are available below. <a className="text-btn" href="#delivery-date-table">Skip timeline to date table</a></p><div className="delivery-chart-frame" tabIndex={0} role="region" aria-label="Read-only delivery timeline; scroll horizontally for dates" aria-describedby="delivery-chart-help">
-              <ChartBoundary key={`${view.version}-${selected}`}><DeliveryChart snapshot={selection.snapshot} calendar={selection.calendar} /></ChartBoundary>
-            </div></>}
             <div id="delivery-date-table" className="delivery-table-scroll" tabIndex={0} role="region" aria-label="Delivery date table"><table className="delivery-table">
               <caption>{selected === 'preview' ? 'Proposed delivery dates, not applied' : selected === 'original' ? 'Original delivery dates' : 'Current delivery dates'}</caption>
               <thead><tr><th scope="col">Work and scope</th><th scope="col">Starts</th><th scope="col">Finish before (exclusive)</th><th scope="col">Owner estimate</th></tr></thead>
@@ -135,7 +122,7 @@ export default function Delivery() {
                 {task.proposalId && <details><summary>Change reference and decision</summary><p>{task.proposalId}</p><p>{view.extras.find(extra => extra.proposalId === task.proposalId)?.status ?? 'Decision unavailable'}</p></details>}</th>
                 <td>{task.startDate ?? 'Not scheduled'}</td><td>{task.endDateExclusive ?? 'Not scheduled'}</td><td>{task.kind === 'milestone' ? 'Milestone' : `${task.duration} working day${task.duration === 1 ? '' : 's'}`}</td></tr>)}</tbody>
             </table></div>
-            <p className="delivery-note">{selection.snapshot.dependencies.length} finish-to-start dependencies recorded. Unscheduled work stays in the table and is omitted from the chart. The table is the saved date reference.</p>
+            <p className="delivery-note">{selection.snapshot.dependencies.length} finish-to-start dependencies recorded. Unscheduled work stays in the table. The table is the saved date reference.</p>
             {selection.snapshot.dependencies.length > 0 && <ul aria-label="Finish-to-start dependencies">{selection.snapshot.dependencies.map(edge => <li key={`${edge.predecessorId}-${edge.successorId}`}>
               {selection.snapshot.tasks.find(task => task.id === edge.successorId)?.label} starts after {selection.snapshot.tasks.find(task => task.id === edge.predecessorId)?.label} finishes.
             </li>)}</ul>}

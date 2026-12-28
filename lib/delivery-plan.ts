@@ -77,6 +77,40 @@ export function deliveryEndDate(calendarInput: unknown, startInput: unknown, dur
   return finish(calendar, start, duration);
 }
 
+export function isWorkingDate(calendar: DeliveryCalendar, date: string): boolean {
+  const parsedDate = parse(dateSchema, date);
+  return working(ordinal(parsedDate), new Set(calendar.holidays));
+}
+
+export function nextWorkingDate(calendar: DeliveryCalendar, date: string): string {
+  const parsedDate = parse(dateSchema, date);
+  const holidays = new Set(calendar.holidays);
+  let day = ordinal(parsedDate);
+  while (!working(day, holidays)) {
+    day++;
+    if (day > ordinal(dateMax)) fail('Delivery finish is outside the supported date range.');
+  }
+  return dateAt(day);
+}
+
+export function countWorkingDaysBetween(calendar: DeliveryCalendar, startDate: string, endDateExclusive: string): number {
+  const from = ordinal(parse(dateSchema, startDate));
+  const to = ordinal(parse(dateSchema, endDateExclusive));
+  if (from === to) return 0;
+  const holidays = new Set(calendar.holidays);
+  const sign = to > from ? 1 : -1;
+  const lo = Math.min(from, to), hi = Math.max(from, to);
+  let count = 0;
+  for (let day = lo; day < hi; day++) {
+    if (working(day, holidays)) count++;
+  }
+  return sign * count;
+}
+
+export function computeFinishDate(calendar: DeliveryCalendar, start: string, duration: number): string {
+  return finish(calendar, parse(dateSchema, start), duration);
+}
+
 /** Validates canonical server task IDs. Public/local-key conversion belongs to B4. No writes or I/O. */
 export function validateDeliverySnapshot(calendarInput: unknown, snapshotInput: unknown, authority: DeliveryAuthority,
   options: { phase: 'preview' | 'apply'; current?: DeliverySnapshot; frozenCalendar?: DeliveryCalendar } = { phase: 'preview' }): DeliveryValidation {

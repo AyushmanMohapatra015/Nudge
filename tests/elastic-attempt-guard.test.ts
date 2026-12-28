@@ -36,6 +36,20 @@ test('transport failure consumes the slot, including a new guard after restart',
   await assert.rejects(createOneAttemptFetch({ ...policy, delegate })(policy.endpoint, options), /unavailable/);
   assert.equal(calls, 1); assert.equal(JSON.parse(readFileSync(policy.ledgerPath, 'utf8')).reserved, true);
 });
+
+test('guard mirrors feature-assigned routing when no inference override is configured', async () => {
+  const { policy, options, body } = fixture();
+  const assignedPolicy = { ...policy, inferenceId: undefined };
+  const assignedBody = { ...body } as Record<string, unknown>;
+  delete assignedBody.inference_id;
+  const assignedOptions = { ...options, body: JSON.stringify(assignedBody) };
+  let calls = 0;
+  const guarded = createOneAttemptFetch({ ...assignedPolicy, delegate: async () => { calls++; return new Response('{}'); } });
+  await assert.rejects(guarded(policy.endpoint, { ...assignedOptions, body: JSON.stringify({ ...assignedBody, inference_id: 'wrong-override' }) }), /rejected/);
+  assert.equal(calls, 0); assert.equal(existsSync(policy.ledgerPath), false);
+  await guarded(policy.endpoint, assignedOptions);
+  assert.equal(calls, 1); assert.equal(JSON.parse(readFileSync(policy.ledgerPath, 'utf8')).reserved, true);
+});
 test('an unwritable or unavailable ledger fails closed without transport', async () => {
   const { directory, policy, options } = fixture(); let calls = 0;
   const fetch = createOneAttemptFetch({ ...policy, ledgerPath: resolve(directory, 'missing', 'attempt.json'), delegate: async () => { calls++; return new Response('{}'); } });

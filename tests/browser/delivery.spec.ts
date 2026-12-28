@@ -27,10 +27,7 @@ test('actual saved delivery plan renders read-only with holiday dates, no financ
   await page.goto('/delivery');
   const table = page.getByRole('table', { name: 'Current delivery dates', exact: true });
   await expect(table).toContainText('2026-10-22'); await expect(table).toContainText('Not scheduled');
-  await page.getByRole('button', { name: 'Show Gantt timeline' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Read-only timeline ready.' })).toBeVisible({ timeout: 45000 });
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
-  await page.getByText('Fictional design delivery', { exact: true }).first().dblclick(); await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Original plan', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Original delivery dates' })).toContainText('2026-10-22');
   await page.reload(); await expect(table).toContainText('2026-10-22');
@@ -45,14 +42,13 @@ test('actual saved delivery plan renders read-only with holiday dates, no financ
   expect(await (await request.get('/api/workspace')).json()).toEqual(before);
 });
 
-test('stored stale previews and malformed or lost reads never enable mutations or retain a misleading chart', async ({ page }) => {
+test('stored stale previews and malformed or lost reads never enable mutations', async ({ page }) => {
   const { plan } = deliveryStateFixture();
   const base = { version: 10, mode: 'demo', asOf: '2026-10-15T00:00:00.000Z', stateSource: 'local-records', remoteCheckedAt: null, extras: [], invoices: [], planning: { agreementAccepted: true, clauses: [], eligibleExtras: [] } };
   let response: unknown = { ...base, status: 'ready', plan, previewStale: true }, failure = false;
   await page.route('**/api/delivery-plan', route => failure ? route.abort('failed') : route.fulfill({ json: response }));
   await page.goto('/delivery'); await page.getByRole('button', { name: 'Proposed preview' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('preview is stale');
-  await expect(page.getByRole('button', { name: 'Show Gantt timeline' })).toHaveCount(0);
   await expect(page.getByRole('table')).toContainText('Booking extra');
   response = { ...base, status: 'review-needed' }; await page.getByRole('button', { name: 'Refresh delivery snapshot' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('needs review'); await expect(page.getByRole('table')).toHaveCount(0);

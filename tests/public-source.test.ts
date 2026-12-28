@@ -27,6 +27,8 @@ test('public-source review reports locations without exposing detected values an
 test('example credentials must be empty, while normal configuration and fictional fixture names are allowed', () => {
   assert.deepEqual(sourceFindings('.env.example', 'ELASTIC_API_KEY=\nNUDGE_AI_PROVIDER=elastic\nNUDGE_AI_ENABLED=false\nNUDGE_DB_PATH=./data/nudge.sqlite'), []);
   assert.equal(sourceFindings('.env.example', 'ELASTIC_API_KEY=fictional-nonempty').length, 1);
+  assert.equal(sourceFindings('.env.example', 'NEBIUS_API_KEY=fictional-nonempty').length, 1);
+  assert.equal(sourceFindings('.env.example', 'SARVAM_API_KEY=fictional-nonempty').length, 1);
   assert.equal(sourceFindings('.env.example', 'NUDGE_SANDBOX_REFERENCE_INVOICE_ID=INV2-FICTIONAL-REFERENCE').length, 1);
   assert.deepEqual(sourceFindings('test.ts', "const key = 'mock-key'; const buyer = 'buyer@example.com';"), []);
   const fictionalBuyer = ['sb-', 'fictional', '@personal.example.com'].join('');

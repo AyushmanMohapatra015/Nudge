@@ -11,6 +11,7 @@
     "test:browser": "playwright test",
     "paypal:check": "node --env-file=.env.local scripts/check-paypal.mjs",
     "elastic:check": "node --env-file=.env.local scripts/check-elastic-config.mjs",
+    "nebius:check": "node --import tsx --env-file=.env.local scripts/check-nebius-config.mjs",
     "db:backup": "node scripts/database-maintenance.mjs backup",
     "db:verify": "node scripts/database-maintenance.mjs verify",
     "db:restore": "node scripts/database-maintenance.mjs restore",
@@ -27,12 +28,8 @@
     "evaluation:baseline": "tsx scripts/run-scope-baseline.ts"
   },
   "dependencies": {
-    "@bryntum/gantt": "npm:@bryntum/gantt-trial@7.3.7",
-    "@bryntum/gantt-react": "7.3.7",
-    "ag-studio": "3.0.0",
-    "ag-studio-react": "3.0.0",
     "lucide-react": "^0.468.0",
-    "next": "16.4.1",
+    "next": "^16.5.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "4.6.7"

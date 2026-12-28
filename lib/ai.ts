@@ -2,12 +2,16 @@ import { analysisSchema, simulatedAnalysis, validateReferences, type Agreement, 
 import { mode } from './store';
 import { requireRealAiAccess } from './ai-access';
 import { analyzeWithElastic } from './elastic-ai';
+import { analyzeWithNebius } from './nebius-ai';
+import { analyzeWithSarvam } from './sarvam-ai';
 import { scopeAiPayload } from './ai-payload';
 import { toolScopeInstructions } from './scope-instructions';
 
 export function aiCredentialsConfigured() {
   const provider = process.env.NUDGE_AI_PROVIDER || 'anthropic';
   if (provider === 'elastic') return !!(process.env.ELASTIC_KIBANA_URL && process.env.ELASTIC_API_KEY && process.env.ELASTIC_AGENT_ID);
+  if (provider === 'nebius') return !!(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL);
+  if (provider === 'sarvam') return !!(process.env.SARVAM_API_KEY && process.env.SARVAM_MODEL);
   if (provider === 'astropods') return !!(process.env.ASTRO_GATEWAY_URL && process.env.ASTRO_GATEWAY_API_KEY && process.env.ASTRO_MODEL);
   return provider === 'anthropic' && !!(process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_MODEL);
 }
@@ -17,7 +21,9 @@ export async function analyze(request: string, agreement: Agreement): Promise<An
   requireRealAiAccess();
   const provider = process.env.NUDGE_AI_PROVIDER || 'anthropic';
   if (provider === 'elastic') return analyzeWithElastic(request, agreement);
-  if (!['anthropic', 'astropods'].includes(provider)) throw new Error('NUDGE_AI_PROVIDER must be anthropic, astropods or elastic.');
+  if (provider === 'nebius') return analyzeWithNebius(request, agreement);
+  if (provider === 'sarvam') return analyzeWithSarvam(request, agreement);
+  if (!['anthropic', 'astropods'].includes(provider)) throw new Error('NUDGE_AI_PROVIDER must be anthropic, astropods, elastic, nebius or sarvam.');
   let endpoint = 'https://api.anthropic.com/v1/messages';
   let model = process.env.ANTHROPIC_MODEL;
   const headers: Record<string, string> = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01' };

@@ -12,3 +12,9 @@ export async function POST(request: NextRequest) {
     const result = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } }); result.cookies.set('nudge_session', sessionToken(), { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', path: '/', maxAge: sessionLifetimeSeconds }); return result;
   } catch (e) { return NextResponse.json({ error: e instanceof RequestGuardError ? e.message : 'Check the workspace token configuration.' }, { status: e instanceof RequestGuardError ? e.status : 400, headers: { 'Cache-Control': 'no-store' } }); }
 }
+export async function DELETE(request: NextRequest) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: 'Cross-site request rejected.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  const result = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+  result.cookies.set('nudge_session', '', { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', path: '/', maxAge: 0 });
+  return result;
+}

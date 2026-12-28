@@ -1,6 +1,6 @@
 Direct permissive runtime dependency licence texts
-Reviewed 2026-10-31. Copied verbatim from installed package files.
-Not a complete transitive/bundled collection. Commercial AG Studio and Bryntum remain separately licensed. See THIRD_PARTY_NOTICES.md.
+Reviewed 2026-12-28. Copied verbatim from installed package files.
+Not a complete transitive/bundled collection. Commercial AG Studio and Bryntum packages have been removed. See docs/THIRD_PARTY_NOTICES.md.
 
 ============================================================
 lucide-react 0.468.0 - node_modules/lucide-react/LICENSE

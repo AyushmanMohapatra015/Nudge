@@ -5,6 +5,8 @@ export function aiProviderLabel() {
     case 'anthropic': return 'Anthropic Claude';
     case 'astropods': return 'Astropods gateway';
     case 'elastic': return 'Elastic Agent Builder';
+    case 'nebius': return 'Nebius Token Factory';
+    case 'sarvam': return 'Sarvam AI';
     default: return 'Unrecognized AI provider';
   }
 }

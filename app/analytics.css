@@ -1,8 +1,8 @@
 .analytics-page{max-width:1440px;margin:0 auto;padding:32px;min-width:0}
 .analytics-heading{display:flex;gap:24px;justify-content:space-between;align-items:flex-start;margin:28px 0}.analytics-heading p:not(.eyebrow){max-width:720px;margin-top:12px}.analytics-heading .eyebrow{margin-bottom:10px;color:var(--green);font-size:11px;font-weight:700;letter-spacing:1.5px}
 .analytics-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0}.analytics-totals .card{padding:20px;min-width:0}.analytics-totals strong{display:block;font-size:26px;margin-top:12px;overflow-wrap:anywhere}.analytics-note{color:#536457;font-size:12px;margin:12px 0;overflow-wrap:anywhere}
-.analytics-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px}.analytics-studio{height:780px;width:100%;min-width:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:white;margin-top:16px}.analytics-page .error-banner{display:flex;flex-wrap:wrap;gap:12px}.analytics-page .mode-banner{margin:16px 0}.analytics-page button{flex-shrink:0}
-@media(max-width:800px){.analytics-page{padding:20px}.analytics-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-heading,.analytics-controls{flex-wrap:wrap}.analytics-studio{height:900px}.analytics-heading h1{font-size:26px}}
+.analytics-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px}.analytics-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.analytics-page .error-banner{display:flex;flex-wrap:wrap;gap:12px}.analytics-page .mode-banner{margin:16px 0}.analytics-page button{flex-shrink:0}
+@media(max-width:800px){.analytics-page{padding:20px}.analytics-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-panels{grid-template-columns:1fr}.analytics-heading,.analytics-controls{flex-wrap:wrap}.analytics-heading h1{font-size:26px}}
 @media(max-width:400px){.analytics-page{padding:12px}.analytics-totals{grid-template-columns:1fr}.analytics-page .btn{white-space:normal}}
 .studio-pending-changes { box-sizing: border-box; height: 100%; overflow: auto; padding: 18px 22px; background: #f3f8f4; color: #263d33; border: 1px solid #dce8df; border-radius: 12px; }
 .studio-pending-changes h2 { margin: 0 0 6px; font-size: 18px; }
@@ -16,13 +16,10 @@
 .studio-invoice-checks h2{margin:0 0 6px;font-size:18px}.studio-invoice-checks h3{margin:0;font-size:14px}.studio-invoice-checks p{margin:8px 0;line-height:1.5}
 .studio-checks-list{list-style:none;padding:0;margin:12px 0}.studio-checks-list li{padding:10px 0;border-top:1px solid #dedccc}.studio-checks-list strong{font-variant-numeric:tabular-nums}
 .studio-checks-scope,.studio-checks-note{font-size:12px}.studio-invoice-checks a{display:inline-block;padding:8px 0;color:#245a3c;text-underline-offset:3px;font-weight:600}.studio-invoice-checks a:focus-visible{outline:3px solid #2b6448;outline-offset:3px}
-.analytics-studio{overflow:auto}
-.analytics-studio-canvas{height:100%;width:100%;min-width:900px}
-.analytics-studio:focus-visible,.analytics-tables summary:focus-visible,.analytics-table-scroll:focus-visible,#analytics-reports:focus-visible{outline:3px solid #2b6448;outline-offset:3px}
+.analytics-tables summary:focus-visible,.analytics-table-scroll:focus-visible,#analytics-reports:focus-visible{outline:3px solid #2b6448;outline-offset:3px}
 .analytics-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .analytics-tables{margin-top:24px}.analytics-tables summary{cursor:pointer;padding:12px 0;font-weight:600}
 .analytics-table-scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:8px}
 .analytics-tables table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
 .analytics-tables caption{text-align:left;padding:12px;font-weight:600}
 .analytics-tables th,.analytics-tables td{padding:12px;border-top:1px solid var(--line);white-space:nowrap}
-.analytics-allowance{padding:20px;margin:16px 0;overflow-wrap:anywhere}.analytics-allowance h2{font-size:18px;margin:0 0 10px}.analytics-allowance p{margin:8px 0}

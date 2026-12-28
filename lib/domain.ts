@@ -17,12 +17,14 @@ export const analysisSchema = z.object({
   questions: z.array(z.string().trim().min(3).max(250)).max(5),
   deliverables: z.array(z.string().trim().min(3).max(250)).min(1).max(8),
 });
-export type Analysis = z.infer<typeof analysisSchema> & { source: 'claude' | 'elastic' | 'simulation' };
+export type Analysis = z.infer<typeof analysisSchema> & { source: 'claude' | 'elastic' | 'nebius' | 'sarvam' | 'simulation' };
 export type InvoiceStatus = 'DRAFT' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED' | 'OTHER';
 export type Invoice = { id: string; proposalId: string; status: InvoiceStatus; amountCents: number; outstandingCents: number; payUrl?: string; createdAt: string; dueDate: string; reminders: number; lastRemindedAt?: string; remoteStatus?: string; recipientEmail?: string; pendingSend?: { key: string; startedAt: string }; pendingReminder?: { draftId: string; startedAt: string } };
 export type ScopeReview = { id: string; classification: Analysis['classification']; rationale: string; references: string[]; clarification: string; deliverables: string[]; reviewedAt: string; actor: 'You' };
 export type ClientExplanation = { message: string; references: { id: string; text: string }[] };
-export type Proposal = { id: string; request: string; analysis: Analysis; amountCents: number; deliverables: string[]; status: 'draft' | 'approved' | 'accepted' | 'declined'; approvedAt?: string; acceptedAt?: string; scopeReview?: ScopeReview; clientExplanation?: ClientExplanation };
+export type ProposalOrigin = 'manual' | 'ai';
+export type Proposal = { id: string; request: string; amountCents: number; deliverables: string[]; status: 'draft' | 'approved' | 'accepted' | 'declined'; approvedAt?: string; acceptedAt?: string; scopeReview?: ScopeReview; clientExplanation?: ClientExplanation } & ({ origin: 'manual'; manualSubmissionKey: string; analysis?: never } | { origin?: 'ai'; manualSubmissionKey?: never; analysis: Analysis });
+export function isManualProposal(proposal: Pick<Proposal, 'origin' | 'analysis'>): boolean { return proposal.origin === 'manual'; }
 export type Audit = { id: string; time: string; actor: string; title: string; detail: string; key?: string };
 export type Policies = { protectedClient: boolean; reminderLimit: number; cooldownDays: number };
 export type Workspace = {

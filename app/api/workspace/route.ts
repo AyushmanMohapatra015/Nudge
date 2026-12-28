@@ -12,7 +12,10 @@ import { processingOwner, processingRecovery } from '@/lib/processing';
 import { realAiEnabled, requireRealAiAccess, aiProviderLabel } from '@/lib/ai-access';
 import { newClientLinkExpiry } from '@/lib/client-access';
 import { snapshotClientExplanation } from '@/lib/quote-explanation';
+import { ownerAcceptanceReceipt } from '@/lib/acceptance-receipt';
 import { boundedRequestText, ownerReadWindow, ownerActionWindow, ownerBodyMaxBytes, RequestGuardError } from '@/lib/request-guards';
+import { classifyError, logSafeDiagnostic } from '@/lib/safe-diagnostics';
+import { analyzeScopeHints } from '@/lib/scope-hints';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const actionSchema = z.discriminatedUnion('type', [
@@ -25,7 +28,9 @@ const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dismissReminder'), id: z.string() }),
   z.object({ type: z.literal('resolveReminder'), id: z.string(), draftId: z.string(), outcome: z.enum(['countAsSent', 'confirmedNotSent']), evidence: z.string().trim().min(20).max(1000), confirmed: z.literal(true) }),
   z.object({ type: z.literal('dismissProposal'), id: z.string() }),
+  z.object({ type: z.literal('previewScopeHints'), request: z.string().trim().min(10).max(5000) }),
   z.object({ type: z.literal('analyze'), request: z.string().trim().min(10).max(5000) }),
+  z.object({ type: z.literal('createManualProposal'), expectedVersion: z.number().int().min(1), submissionKey: z.string().trim().min(8).max(100).regex(/^[a-zA-Z0-9_-]+$/), request: z.string().trim().min(10).max(5000), deliverables: z.array(z.string().trim().min(3).max(250)).min(1).max(8) }),
   z.object({ type: z.literal('reviewScope'), id: z.string(), expectedReviewId: z.string(), classification: z.enum(['included', 'additional', 'ambiguous']), rationale: z.string().trim().min(20).max(800), references: z.array(z.string().regex(/^S\d+$/)).max(12), clarification: z.string().trim().max(800), deliverables: z.array(z.string().trim().min(3).max(250)).min(1).max(8) }),
   z.object({ type: z.literal('approveProposal'), id: z.string(), reviewId: z.string(), extrasConfirmed: z.literal(true), amountCents: z.number().int().min(100).max(10000000), deliverables: z.array(z.string().trim().min(3).max(250)).min(1).max(8), clientMessage: z.string().trim().min(10).max(800).optional() }),
   z.object({ type: z.literal('createInvoice'), id: z.string() }),
@@ -42,7 +47,7 @@ const actionSchema = z.discriminatedUnion('type', [
 ]);
 function view() {
   const s = read();
-  return { ...s, aiEnabled: realAiEnabled(), aiProviderLabel: aiProviderLabel(), processingRecovery: s.processing ? processingRecovery(s.processing) : undefined, connections: { paypal: !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && process.env.PAYPAL_MERCHANT_EMAIL), ai: aiCredentialsConfigured(), webhook: !!process.env.PAYPAL_WEBHOOK_ID } };
+  return { ...s, acceptanceReceipt: ownerAcceptanceReceipt(s), aiEnabled: realAiEnabled(), aiProviderLabel: aiProviderLabel(), processingRecovery: s.processing ? processingRecovery(s.processing) : undefined, connections: { paypal: !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && process.env.PAYPAL_MERCHANT_EMAIL), ai: aiCredentialsConfigured(), webhook: !!process.env.PAYPAL_WEBHOOK_ID } };
 }
 const unavailableMessage = 'Workspace is unavailable. Refresh and check the recorded status before retrying.';
 const unavailable = () => NextResponse.json({ error: unavailableMessage }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
@@ -53,7 +58,7 @@ export async function GET(request: NextRequest) {
   try {
     await reconcileOutstanding();
     return NextResponse.json(view(), { headers: { 'Cache-Control': 'no-store' } });
-  } catch { return unavailable(); }
+  } catch (error) { logSafeDiagnostic('workspace.get', classifyError(error)); return unavailable(); }
 }
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Cross-site request rejected.' }, { status: 403 });
@@ -66,6 +71,10 @@ export async function POST(request: NextRequest) {
     let input: unknown;
     try { input = JSON.parse(text); } catch { throw new RequestGuardError('Invalid workspace action. Supply valid JSON.', 400); }
     const action = actionSchema.parse(input);
+    if (action.type === 'previewScopeHints') {
+      const s = read();
+      return NextResponse.json({ version: s.version, mode: s.mode, hints: analyzeScopeHints(action.request, s.agreement) }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (action.type === 'recoverProcessing') mutate(s => {
       const pending = s.processing;
       if (!pending || pending.key !== action.key) throw new Error('Interrupted action has changed. Refresh before recovering.');
@@ -120,7 +129,16 @@ export async function POST(request: NextRequest) {
       log(s, 'You', 'Reminder outcome manually reviewed', `${invoice.id}: ${action.outcome === 'countAsSent' ? 'counted as sent; cooldown starts at review' : 'operator confirmed not sent'}. Evidence: ${action.evidence}. Operator judgement, not API-verified delivery. No message sent by this review.`, `review-remind-${action.draftId}`);
       s.integrationError = undefined;
     });
-    else if (action.type === 'dismissProposal') mutate(s => { requireIdle(s); const p = s.proposals.find(p => p.id === action.id); if (!p || p.status !== 'draft') throw new Error('Only draft proposals can be dismissed.'); s.proposals = s.proposals.filter(item => item.id !== p.id); log(s, 'You', 'Scope draft dismissed', `No proposal was shared with the client. Request: ${p.request}. Analysis: ${p.analysis.summary}`, p.id); });
+    else if (action.type === 'createManualProposal') mutate(s => {
+      requireIdle(s);
+      if (s.agreementStatus !== 'accepted') throw new Error('The client must accept the agreement before recording a scope change.');
+      if (s.version !== action.expectedVersion) throw new Error('Workspace has changed. Refresh before creating a manual draft.');
+      const key = `manual-draft-${action.submissionKey}`;
+      if (s.proposals.some(p => p.manualSubmissionKey === action.submissionKey) || s.audit.some(a => a.key === key)) throw new Error('This manual draft submission was already recorded. Refresh or start a new draft.');
+      s.proposals.unshift({ id: randomUUID(), origin: 'manual', manualSubmissionKey: action.submissionKey, request: action.request, amountCents: 0, deliverables: action.deliverables, status: 'draft' });
+      log(s, 'You', 'Manual scope draft created', `Draft recorded without AI (${action.deliverables.length} proposed ${action.deliverables.length === 1 ? 'deliverable' : 'deliverables'}). Review the agreement and record your scope decision before pricing. No client approval implied.`, key);
+    });
+    else if (action.type === 'dismissProposal') mutate(s => { requireIdle(s); const p = s.proposals.find(p => p.id === action.id); if (!p || p.status !== 'draft') throw new Error('Only draft proposals can be dismissed.'); s.proposals = s.proposals.filter(item => item.id !== p.id); const provenance = p.analysis ? `Analysis: ${p.analysis.summary}` : 'Origin: manual draft (no AI analysis).'; log(s, 'You', 'Scope draft dismissed', `No proposal was shared with the client. Request: ${p.request}. ${provenance}`, p.id); });
     else if (action.type === 'reviewScope') mutate(s => {
       requireIdle(s);
       const p = s.proposals.find(p => p.id === action.id);
@@ -131,7 +149,7 @@ export async function POST(request: NextRequest) {
       if (action.classification === 'additional' && !action.references.length && action.clarification.length < 20) throw new Error('Additional work needs supporting clauses or documented clarification.');
       p.scopeReview = { id: randomUUID(), classification: action.classification, rationale: action.rationale, references: [...new Set(action.references)], clarification: action.clarification, deliverables: action.deliverables, reviewedAt: new Date().toISOString(), actor: 'You' };
       p.deliverables = action.deliverables;
-      log(s, 'You', 'Scope decision reviewed', `${action.classification}: ${action.rationale}. References: ${action.references.join(', ') || 'none'}. Clarification: ${action.clarification || 'none'}. Original analysis preserved; no client approval implied.`, p.scopeReview.id);
+      log(s, 'You', 'Scope decision reviewed', `${action.classification}: ${action.rationale}. References: ${action.references.join(', ') || 'none'}. Clarification: ${action.clarification || 'none'}. ${p.analysis ? 'Original analysis preserved; no client approval implied.' : 'Manual draft reviewed directly; no AI analysis performed and no client approval implied.'}`, p.scopeReview.id);
     });
     else if (action.type === 'approveProposal') mutate(s => {
       requireIdle(s); const p = s.proposals.find(p => p.id === action.id);
@@ -180,7 +198,7 @@ export async function POST(request: NextRequest) {
       });
       if (action.type === 'analyze') {
         const result = await analyze(action.request, snapshot.agreement);
-        mutateOwned(key, s => { s.proposals.unshift({ id: randomUUID(), request: action.request, analysis: result, amountCents: 0, deliverables: result.deliverables, status: 'draft' }); log(s, result.source === 'elastic' ? 'Elastic AI' : result.source === 'claude' ? 'Claude' : 'Simulation', 'Scope comparison ready', result.summary); });
+        mutateOwned(key, s => { s.proposals.unshift({ id: randomUUID(), origin: 'ai', request: action.request, analysis: result, amountCents: 0, deliverables: result.deliverables, status: 'draft' }); log(s, result.source === 'elastic' ? 'Elastic AI' : result.source === 'nebius' ? 'Nebius AI' : result.source === 'sarvam' ? 'Sarvam AI' : result.source === 'claude' ? 'Claude' : 'Simulation', 'Scope comparison ready', result.summary); });
       } else if (action.type === 'createInvoice' || action.type === 'recoverInvoice') {
         const proposal: Proposal = action.id === 'base' ? { id: snapshot.baseInvoiceKey!, request: 'Original agreement', analysis: { classification: 'included', summary: 'Original approved project scope.', references: [], questions: [], deliverables: [], source: 'simulation' }, amountCents: snapshot.agreement.amountCents, deliverables: [snapshot.agreement.title], status: 'accepted' } : snapshot.proposals.find(p => p.id === action.id)!;
         const invoice = action.type === 'recoverInvoice' ? await recoverInvoice(snapshot.agreement, proposal, action.invoiceId) : await createInvoice(snapshot.agreement, proposal);
@@ -231,7 +249,8 @@ export async function POST(request: NextRequest) {
     const message = error instanceof z.ZodError ? 'Invalid workspace action. Review the submitted fields.' : expected && error instanceof Error ? error.message : unavailableMessage;
     try {
       if (runningKey && read().processing?.key === runningKey) mutate(s => { if (s.processing?.key === runningKey) { s.processing = undefined; s.integrationError = message; log(s, 'System', 'Action did not finish', `${message} For ambiguous remote errors, reconcile the invoice before repeating an external action.`, runningKey); } });
-    } catch { return unavailable(); } // Preserve the lock if cleanup cannot be committed.
+    } catch { logSafeDiagnostic('workspace.post', 'lock_cleanup_error'); return unavailable(); } // Preserve the lock if cleanup cannot be committed.
+    if (!expected) logSafeDiagnostic('workspace.post', classifyError(error));
     return NextResponse.json({ error: message }, { status: error instanceof RequestGuardError ? error.status : expected ? 400 : 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }

@@ -59,10 +59,10 @@ function parse(raw: unknown) {
 function claimedSource(output: unknown) {
   if (output === null || typeof output !== 'object' || !Object.hasOwn(output, 'source')) return 'absent' as const;
   const source: unknown = (output as { source?: unknown }).source;
-  return source === 'claude' || source === 'elastic' || source === 'simulation' ? source : 'unrecognized' as const;
+  return source === 'claude' || source === 'elastic' || source === 'nebius' || source === 'simulation' ? source : 'unrecognized' as const;
 }
 function sourceCounts(rows: Row[]) {
-  const counts = { claude: 0, elastic: 0, simulation: 0, absent: 0, unrecognized: 0 };
+  const counts = { claude: 0, elastic: 0, nebius: 0, simulation: 0, absent: 0, unrecognized: 0 };
   for (const row of rows) counts[claimedSource(row.output)]++;
   return counts;
 }

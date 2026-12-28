@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, read, mutate, log, mode, requireIdle } from '@/lib/store';
 import { verifyWebhook, syncInvoice } from '@/lib/paypal';
 import { boundedRequestText, webhookWindow, RequestGuardError } from '@/lib/request-guards';
+import { classifyError, logSafeDiagnostic } from '@/lib/safe-diagnostics';
 export const runtime = 'nodejs';
 export async function POST(request: NextRequest) {
   if (mode() !== 'sandbox') return NextResponse.json({ error: 'Webhooks are disabled in simulation mode.' }, { status: 400 });
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (e) {
     if (e instanceof RequestGuardError) return NextResponse.json({ error: e.message }, { status: e.status === 408 ? 503 : e.status, headers: { 'Cache-Control': 'no-store', ...(e.status === 408 ? { 'Retry-After': '10' } : {}) } });
+    logSafeDiagnostic('paypal.webhook', classifyError(e));
     return NextResponse.json({ error: 'Webhook processing failed; retry delivery.' }, { status: 503 });
   }
 }
