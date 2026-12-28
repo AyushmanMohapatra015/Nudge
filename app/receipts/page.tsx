@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { Download, FileCheck2, ShieldCheck } from 'lucide-react';
+import { Download, FileCheck2 } from 'lucide-react';
+import ReceiptVerifier from '@/components/receipt-verifier';
 import { validSession } from '@/lib/auth';
 import { mode } from '@/lib/store';
 
@@ -59,14 +60,12 @@ export default async function Page() {
         </article>
       </div>
 
-      <section id="receipt-verifier-host" className="studio-panel" aria-labelledby="receipt-verifier-heading">
-        <h2 id="receipt-verifier-heading">
-          <ShieldCheck size={16} aria-hidden="true" /> Offline receipt verifier & dossier viewer
-        </h2>
-        <p className="studio-panel-lead">
-          Ready for interactive receipt verification and printable dossier inspection. Use the export links
-          above to download current canonical records in the meantime.
-        </p>
+      <section id="receipt-verifier-host" aria-label="Offline receipt verifier & dossier viewer">
+        <ReceiptVerifier
+          audience="owner"
+          enableServerCompare={true}
+          dossierEndpoint="/api/receipt/dossier"
+        />
       </section>
     </section>
   );
