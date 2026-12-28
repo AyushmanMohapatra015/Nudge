@@ -17,7 +17,8 @@ export type SafeRouteId =
   | 'search.get'
   | 'events.get'
   | 'projects.get'
-  | 'projects.post';
+  | 'projects.post'
+  | 'zero-ai-assist.post';
 
 export type SafeErrorCategory =
   | 'storage_error'
@@ -47,6 +48,7 @@ const ALLOWED_ROUTES = new Set<SafeRouteId>([
   'events.get',
   'projects.get',
   'projects.post',
+  'zero-ai-assist.post',
 ]);
 
 const ALLOWED_CATEGORIES = new Set<SafeErrorCategory>([
