@@ -7,12 +7,53 @@ const maxDatabaseBytes = 64 * 1024 * 1024;
 const databaseName = 'database.sqlite';
 const tableNames = ['remote_operations', 'webhook_events', 'workspaces'];
 const allowanceTable = 'studio_request_allowances';
+const v2TableNames = [
+  'clause_templates',
+  'operation_leases',
+  'outbox_jobs',
+  'projects',
+  'remote_operations',
+  'search_index',
+  'sessions',
+  'webhook_events',
+  'workspaces',
+];
+const fts5ShadowTables = [
+  'search_index_config',
+  'search_index_content',
+  'search_index_data',
+  'search_index_docsize',
+  'search_index_idx',
+];
 const layouts = {
   remote_operations: [['key', 'TEXT', 0, 1], ['body', 'TEXT', 1, 0]],
   webhook_events: [['id', 'TEXT', 0, 1], ['received_at', 'TEXT', 1, 0]],
   workspaces: [['mode', 'TEXT', 0, 1], ['body', 'TEXT', 1, 0]],
   studio_request_allowances: [['id', 'TEXT', 0, 1], ['max_requests', 'INTEGER', 1, 0], ['used_requests', 'INTEGER', 1, 0],
     ['expires_at', 'INTEGER', 1, 0], ['approved_at', 'INTEGER', 1, 0], ['active', 'INTEGER', 1, 0]],
+  projects: [
+    ['id', 'TEXT', 0, 1], ['mode', 'TEXT', 1, 0], ['demo_sid', 'TEXT', 0, 0], ['slug', 'TEXT', 1, 0],
+    ['title', 'TEXT', 1, 0], ['body', 'TEXT', 1, 0], ['version', 'INTEGER', 1, 0],
+    ['archived_at', 'TEXT', 0, 0], ['created_at', 'TEXT', 1, 0], ['updated_at', 'TEXT', 1, 0],
+  ],
+  sessions: [
+    ['id', 'TEXT', 0, 1], ['mode', 'TEXT', 1, 0], ['project_id', 'TEXT', 0, 0], ['created_at', 'TEXT', 1, 0],
+    ['expires_at', 'TEXT', 1, 0], ['revoked_at', 'TEXT', 0, 0], ['last_seen_at', 'TEXT', 1, 0], ['label', 'TEXT', 0, 0],
+  ],
+  operation_leases: [
+    ['key', 'TEXT', 0, 1], ['mode', 'TEXT', 1, 0], ['owner_id', 'TEXT', 1, 0], ['host', 'TEXT', 1, 0],
+    ['pid', 'INTEGER', 1, 0], ['started_at', 'TEXT', 1, 0], ['expires_at', 'TEXT', 1, 0], ['status', 'TEXT', 1, 0],
+  ],
+  outbox_jobs: [
+    ['id', 'TEXT', 0, 1], ['mode', 'TEXT', 1, 0], ['project_id', 'TEXT', 0, 0], ['kind', 'TEXT', 1, 0],
+    ['idempotency_key', 'TEXT', 1, 0], ['payload', 'TEXT', 1, 0], ['status', 'TEXT', 1, 0],
+    ['attempts', 'INTEGER', 1, 0], ['next_run_at', 'TEXT', 1, 0], ['locked_by', 'TEXT', 0, 0],
+    ['locked_at', 'TEXT', 0, 0], ['last_error', 'TEXT', 0, 0], ['created_at', 'TEXT', 1, 0], ['updated_at', 'TEXT', 1, 0],
+  ],
+  clause_templates: [
+    ['id', 'TEXT', 0, 1], ['mode', 'TEXT', 1, 0], ['title', 'TEXT', 1, 0], ['category', 'TEXT', 1, 0],
+    ['body', 'TEXT', 1, 0], ['created_at', 'TEXT', 1, 0], ['updated_at', 'TEXT', 1, 0],
+  ],
 };
 export class DatabaseLifecycleError extends Error {}
 const fail = message => { throw new DatabaseLifecycleError(message); };
@@ -56,13 +97,23 @@ function outputParent(data, name) {
 function inspectDatabase(connection) {
   const integrity = connection.prepare('PRAGMA integrity_check').all();
   if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') fail('Database integrity check failed.');
+  const userVersion = Number(connection.prepare('PRAGMA user_version').get().user_version);
+  if (userVersion !== 0 && userVersion !== 2) fail('Database schema version is not supported.');
+  const isV2 = userVersion === 2;
   const names = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
   const hasAllowance = names.includes(allowanceTable);
-  const supportedNames = hasAllowance ? [...tableNames, allowanceTable].sort() : tableNames;
+  const expectedBase = isV2 ? [...v2TableNames, ...fts5ShadowTables] : tableNames;
+  const supportedNames = (hasAllowance ? [...expectedBase, allowanceTable] : expectedBase).slice().sort();
   if (JSON.stringify(names) !== JSON.stringify(supportedNames)) fail('Database does not match the supported Nudge table layout.');
+  const shadowSet = new Set(fts5ShadowTables);
   for (const name of supportedNames) {
+    if (isV2 && (name === 'search_index' || shadowSet.has(name))) continue;
     const columns = connection.prepare(`PRAGMA table_info(${name})`).all().map(row => [row.name, row.type, row.notnull, row.pk]);
     if (JSON.stringify(columns) !== JSON.stringify(layouts[name])) fail('Database columns or primary keys do not match the supported layout.');
+  }
+  if (isV2) {
+    const ftsRow = connection.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'search_index'").get();
+    if (!ftsRow || typeof ftsRow.sql !== 'string' || !/USING\s+fts5\b/i.test(ftsRow.sql)) fail('Database search_index must be a valid FTS5 virtual table.');
   }
   if (connection.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type IN ('trigger', 'view')").get().count !== 0) fail('Database contains unsupported triggers or views.');
   let workspaces = 0, pendingWorkspaces = 0;
@@ -97,9 +148,33 @@ function inspectDatabase(connection) {
     }
     allowanceCounts = { studioApprovals: approvals, studioReservedRequests: reservedRequests };
   }
+  /** @type {{ schemaVersion?: number; projects?: number; sessions?: number; operationLeases?: number; outboxJobs?: number; clauseTemplates?: number }} */
+  let v2Counts = {};
+  if (isV2) {
+    let projects = 0;
+    for (const row of connection.prepare('SELECT id, mode, body FROM projects').iterate()) {
+      let body;
+      try { body = JSON.parse(row.body); } catch { fail('Project record is not valid JSON.'); }
+      if (typeof row.id !== 'string' || !row.id || !['demo', 'sandbox'].includes(row.mode) || !body || typeof body !== 'object' || body.mode !== row.mode) {
+        fail('Project record fails maintenance validation.');
+      }
+      projects++;
+    }
+    for (const row of connection.prepare('SELECT id, payload FROM outbox_jobs').iterate()) {
+      try { JSON.parse(row.payload); } catch { fail('Outbox job payload is not valid JSON.'); }
+    }
+    v2Counts = {
+      schemaVersion: 2,
+      projects,
+      sessions: Number(connection.prepare('SELECT COUNT(*) AS count FROM sessions').get().count),
+      operationLeases: Number(connection.prepare('SELECT COUNT(*) AS count FROM operation_leases').get().count),
+      outboxJobs: Number(connection.prepare('SELECT COUNT(*) AS count FROM outbox_jobs').get().count),
+      clauseTemplates: Number(connection.prepare('SELECT COUNT(*) AS count FROM clause_templates').get().count),
+    };
+  }
   return { workspaces, pendingWorkspaces,
     webhookEvents: Number(connection.prepare('SELECT COUNT(*) AS count FROM webhook_events').get().count),
-    remoteOperations: Number(connection.prepare('SELECT COUNT(*) AS count FROM remote_operations').get().count), ...allowanceCounts };
+    remoteOperations: Number(connection.prepare('SELECT COUNT(*) AS count FROM remote_operations').get().count), ...allowanceCounts, ...v2Counts };
 }
 
 async function checksum(path) {

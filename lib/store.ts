@@ -4,17 +4,32 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID, randomBytes } from 'node:crypto';
 import type { Workspace } from './domain';
 import { newClientLinkExpiry } from './client-access';
+import { runMigrations } from './db-migrations';
+import { emitWorkspaceEvent } from './event-bus';
+import { syncWorkspaceSearchIndex } from './search-index';
 
 export const mode = () => process.env.NUDGE_MODE === 'sandbox' ? 'sandbox' as const : 'demo' as const;
 let connection: DatabaseSync | undefined;
+let connectionPath: string | undefined;
 export function db() {
+  const path = resolve(/* turbopackIgnore: true */ process.env.NUDGE_DB_PATH || './data/nudge.sqlite');
+  if (connection && connectionPath !== path) {
+    try { connection.close(); } catch { /* ignore close error on path switch */ }
+    connection = undefined;
+    connectionPath = undefined;
+  }
   if (!connection) {
-    const path = resolve(/* turbopackIgnore: true */ process.env.NUDGE_DB_PATH || './data/nudge.sqlite');
     mkdirSync(dirname(path), { recursive: true });
     connection = new DatabaseSync(path);
-    connection.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS workspaces (mode TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS remote_operations (key TEXT PRIMARY KEY, body TEXT NOT NULL);');
+    connection.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+    runMigrations(connection);
+    connectionPath = path;
   }
   return connection;
+}
+export function readExisting(): Workspace | null {
+  const row = db().prepare('SELECT body FROM workspaces WHERE mode = ?').get(mode()) as { body: string } | undefined;
+  return row ? (JSON.parse(row.body) as Workspace) : null;
 }
 export function seed(): Workspace {
   return { version: 1, mode: mode(), clientToken: randomBytes(24).toString('hex'), clientLinkExpiresAt: newClientLinkExpiry(),
@@ -32,10 +47,17 @@ export function read(): Workspace {
 }
 export function mutate<T>(fn: (s: Workspace) => T): T {
   const conn = db(); conn.exec('BEGIN IMMEDIATE');
+  let nextVersion: number = 1;
+  let committedState: Workspace | undefined;
   try {
     const s = read(); const result = fn(s); s.version++;
+    nextVersion = s.version;
+    committedState = s;
     conn.prepare('UPDATE workspaces SET body = ? WHERE mode = ?').run(JSON.stringify(s), mode());
-    conn.exec('COMMIT'); return result;
+    conn.exec('COMMIT');
+    try { syncWorkspaceSearchIndex(conn, committedState, 'default'); } catch { /* best-effort FTS5 sync */ }
+    emitWorkspaceEvent({ mode: mode(), projectId: 'default', version: nextVersion, updatedAt: new Date().toISOString() });
+    return result;
   } catch (e) { conn.exec('ROLLBACK'); throw e; }
 }
 export function log(s: Workspace, actor: string, title: string, detail: string, key?: string) {

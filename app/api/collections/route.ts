@@ -13,7 +13,7 @@ import {
   ownerReadWindow,
   RequestGuardError,
 } from '@/lib/request-guards';
-import { classifyError } from '@/lib/safe-diagnostics';
+import { classifyError, logSafeDiagnostic } from '@/lib/safe-diagnostics';
 import { db, mode } from '@/lib/store';
 
 export const runtime = 'nodejs';
@@ -37,10 +37,6 @@ function existingWorkspace(): Workspace | null {
     | { body: string }
     | undefined;
   return row ? (JSON.parse(row.body) as Workspace) : null;
-}
-
-function logCollectionsError(route: 'collections.get' | 'collections.post', error: unknown): void {
-  console.error(JSON.stringify({ event: 'nudge_api_error', route, category: classifyError(error) }));
 }
 
 export function GET(request: NextRequest) {
@@ -67,7 +63,7 @@ export function GET(request: NextRequest) {
       { status: 200, headers },
     );
   } catch (error) {
-    logCollectionsError('collections.get', error);
+    logSafeDiagnostic('collections.get', classifyError(error));
     return NextResponse.json(
       { error: 'Collections intelligence is unavailable. Review the workspace before trying again.' },
       { status: 503, headers },
@@ -144,7 +140,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof CollectionsNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404, headers });
     }
-    logCollectionsError('collections.post', error);
+    logSafeDiagnostic('collections.post', classifyError(error));
     return NextResponse.json(
       { error: 'Collections reminder preview is unavailable. Review the workspace before trying again.' },
       { status: 503, headers },

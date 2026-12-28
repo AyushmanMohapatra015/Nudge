@@ -9,7 +9,15 @@ export type SafeRouteId =
   | 'paypal.webhook'
   | 'receipt.export'
   | 'receipt.verify'
-  | 'client.receipt';
+  | 'client.receipt'
+  | 'collections.get'
+  | 'collections.post'
+  | 'receipt.dossier.get'
+  | 'receipt.dossier.post'
+  | 'search.get'
+  | 'events.get'
+  | 'projects.get'
+  | 'projects.post';
 
 export type SafeErrorCategory =
   | 'storage_error'
@@ -31,6 +39,14 @@ const ALLOWED_ROUTES = new Set<SafeRouteId>([
   'receipt.export',
   'receipt.verify',
   'client.receipt',
+  'collections.get',
+  'collections.post',
+  'receipt.dossier.get',
+  'receipt.dossier.post',
+  'search.get',
+  'events.get',
+  'projects.get',
+  'projects.post',
 ]);
 
 const ALLOWED_CATEGORIES = new Set<SafeErrorCategory>([
