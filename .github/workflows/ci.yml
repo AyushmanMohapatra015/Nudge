@@ -105,13 +105,15 @@ jobs:
       - name: Ensure disposable SQLite data directory exists
         run: mkdir -p data
 
-      # Run Playwright in 3 sequential shards so each batch uses a fresh demo server
-      # and stays below the unmodified 60/min ownerActionWindow rate limit.
+      # Run Playwright in 5 sequential shards so each batch uses a fresh demo server
+      # and stays comfortably below the unmodified 60/min ownerActionWindow rate limit.
       - name: Run Playwright browser tests (demo mode, AI disabled)
         run: |
-          npx playwright test --shard=1/3
-          npx playwright test --shard=2/3
-          npx playwright test --shard=3/3
+          npx playwright test --shard=1/5
+          npx playwright test --shard=2/5
+          npx playwright test --shard=3/5
+          npx playwright test --shard=4/5
+          npx playwright test --shard=5/5
 
       # Artifacts are uploaded only on failure in demo mode (fictional records only, zero secrets).
       # Never enable artifact uploads on non-demo or credentialed runs.
