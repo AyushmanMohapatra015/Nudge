@@ -7,8 +7,8 @@ contribution guides live in `.github/`. Shared coding-agent instructions live
 in the root `AGENTS.md` file.
 
 - [Thursday demo commands and walkthrough](THURSDAY_DEMO_RUNBOOK.md)
-- [Durable project handoff](MEGA_HANDOFF.md)
-- [Historical handoff](HANDOFF.md)
+- [Durable project handoff (archived)](archive/MEGA_HANDOFF.md)
+- [Historical handoff (archived)](archive/HANDOFF.md)
 - [Deployment launch checklist](DEPLOY_LAUNCH_CHECKLIST.md)
 - [Demo video script](DEMO_VIDEO_SCRIPT.md)
 
@@ -22,18 +22,18 @@ application URLs or provider configuration.
 - [Judge walkthrough and access](JUDGE_SETUP.md)
 - [Current status](PROJECT_STATUS.md)
 - [Architecture](ARCHITECTURE_REVIEW.md)
-- [Authoritative action plan](REVIEW_ACTION_PLAN.md)
+- [Historical action plan (archived)](archive/REVIEW_ACTION_PLAN.md)
 
 ## Integrations and data
 
 - [Payment integrity](PAYMENT_INTEGRITY.md)
 - [Webhook evidence](WEBHOOK_VERIFICATION.md)
-- [Latest bounded Elastic checks](ELASTIC_LIVE_CHECKPOINT.md)
+- [Latest bounded Elastic checks (archived)](archive/ELASTIC_LIVE_CHECKPOINT.md)
 - [AI evaluation](AI_EVALUATION.md)
 - [Client access](CLIENT_ACCESS.md)
 - [Database recovery](DATABASE_RECOVERY.md)
 - [Render preparation](RENDER_DEPLOYMENT.md)
-- [Actual sponsor contributions](SPONSOR_ATTRIBUTION.md)
+- [Actual sponsor contributions (archived)](archive/SPONSOR_ATTRIBUTION.md)
 
 ## Verification and release
 
