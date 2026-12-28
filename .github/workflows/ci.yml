@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NUDGE_MODE: demo
+  NUDGE_AI_ENABLED: 'false'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  privacy:
+    name: Privacy & Source Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 is required because scripts/check-public-source.mjs runs
+      # `git log --all --pretty=format: --name-only --diff-filter=A`.
+      # Action tags use @v4 until exact commit SHAs are verified and pinned via Dependabot or pinact.
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run public-source privacy check
+        run: npm run privacy:check
+
+  verify:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure disposable SQLite data directory exists
+        run: mkdir -p data
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit & API tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  browser:
+    name: Browser E2E (Playwright)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium and OS dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Ensure disposable SQLite data directory exists
+        run: mkdir -p data
+
+      - name: Run Playwright browser tests (demo mode, AI disabled)
+        run: npm run test:browser
+
+      # Artifacts are uploaded only on failure in demo mode (fictional records only, zero secrets).
+      # Never enable artifact uploads on non-demo or credentialed runs.
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
