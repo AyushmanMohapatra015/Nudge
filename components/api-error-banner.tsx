@@ -93,7 +93,7 @@ export function formatApiErrorMessage(input: {
     case 'REQUEST_TIMEOUT':
       return 'The request timed out before confirmation. Refresh to check the latest saved records before retrying.';
     case 'STORAGE_UNAVAILABLE':
-      return 'Workspace storage is temporarily unavailable. Refresh to check the latest saved records before retrying.';
+      return cleanServerError || 'Workspace storage is temporarily unavailable. Refresh to check the latest saved records before retrying.';
     case 'VALIDATION_ERROR':
       return cleanServerError || 'Some submitted fields could not be validated. Review your entries and try again.';
     case 'NOT_FOUND':
