@@ -138,7 +138,7 @@ test('desktop studio shell, collections preview, and Cmd+K palette pass keyboard
   await expect(page.getByRole('link', { name: 'Collections' }).first()).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('$1,200.00', { exact: true })).toBeVisible();
   await expect(page.getByText('$800.00').first()).toBeVisible();
-  await expect(page.getByText('Eligible to remind now')).toBeVisible();
+  await expect(page.getByText('Eligible to remind now', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Firm', exact: true }).click();
   await expect(page.getByText('Preview only — zero outbound sends')).toBeVisible();
