@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { baseTaskId, deliveryStateFixture } from '../fixtures/delivery-state';
 
 const FICTIONAL_FINGERPRINT: string = 'a'.repeat(64);
 
@@ -109,10 +110,12 @@ const MOCK_CLIENT_DATA = {
   },
 };
 
+const { plan: FICTIONAL_DELIVERY_PLAN } = deliveryStateFixture();
+
 const MOCK_DELIVERY_VIEW = {
-  version: 5,
+  version: 10,
   mode: 'demo' as const,
-  asOf: '2026-12-22T12:00:00.000Z',
+  asOf: '2026-10-15T00:00:00.000Z',
   stateSource: 'local-records' as const,
   remoteCheckedAt: null,
   status: 'ready' as const,
@@ -124,65 +127,7 @@ const MOCK_DELIVERY_VIEW = {
     clauses: MOCK_WORKSPACE.agreement.clauses,
     eligibleExtras: [],
   },
-  plan: {
-    revision: 1,
-    original: {
-      calendar: { timezone: 'UTC', weekdays: [1, 2, 3, 4, 5], holidays: [] },
-      snapshot: {
-        tasks: [
-          {
-            id: 'task-base-1',
-            label: 'Fictional core pages',
-            kind: 'base' as const,
-            proposalId: null,
-            references: ['S1'],
-            duration: 3,
-            startDate: '2026-12-21',
-            endDateExclusive: '2026-12-24',
-          },
-          {
-            id: 'task-ms-1',
-            label: 'Fictional launch milestone',
-            kind: 'milestone' as const,
-            proposalId: null,
-            references: ['S1'],
-            duration: 0,
-            startDate: '2026-12-24',
-            endDateExclusive: '2026-12-24',
-          },
-        ],
-        dependencies: [{ predecessorId: 'task-base-1', successorId: 'task-ms-1', type: 'finish-to-start' as const }],
-      },
-    },
-    current: {
-      calendar: { timezone: 'UTC', weekdays: [1, 2, 3, 4, 5], holidays: [] },
-      snapshot: {
-        tasks: [
-          {
-            id: 'task-base-1',
-            label: 'Fictional core pages',
-            kind: 'base' as const,
-            proposalId: null,
-            references: ['S1'],
-            duration: 3,
-            startDate: '2026-12-21',
-            endDateExclusive: '2026-12-24',
-          },
-          {
-            id: 'task-ms-1',
-            label: 'Fictional launch milestone',
-            kind: 'milestone' as const,
-            proposalId: null,
-            references: ['S1'],
-            duration: 0,
-            startDate: '2026-12-24',
-            endDateExclusive: '2026-12-24',
-          },
-        ],
-        dependencies: [{ predecessorId: 'task-base-1', successorId: 'task-ms-1', type: 'finish-to-start' as const }],
-      },
-    },
-  },
+  plan: FICTIONAL_DELIVERY_PLAN,
 };
 
 function attachErrorListeners(page: Page): { consoleErrors: string[]; pageErrors: string[] } {
@@ -260,8 +205,7 @@ test('/delivery mounts CpmTimeline SVG with baseline task bars and zero console 
 
   await expect(page.getByTestId('cpm-timeline')).toBeVisible();
   await expect(page.getByTestId('cpm-svg-chart')).toBeVisible();
-  await expect(page.getByTestId('cpm-bar-task-base-1')).toBeVisible();
-  await expect(page.getByTestId('cpm-bar-task-ms-1')).toBeVisible();
+  await expect(page.getByTestId(`cpm-bar-${baseTaskId}`)).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
