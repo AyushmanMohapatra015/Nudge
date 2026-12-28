@@ -112,7 +112,7 @@ jobs:
       # Never enable artifact uploads on non-demo or credentialed runs.
       - name: Upload Playwright failure artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-artifacts
           path: |
